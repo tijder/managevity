@@ -48,6 +48,30 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   (past lessons: attended), absent (not booked); see `models/lesson.dart`. Still open: the
   waiting-list value (recognised by keyword). `Authorization`: login tries `Bearer` first
   (what the probe found) and the bare token only as a fallback.
+- **Accounts** (`models/account.dart`, `providers/session_provider.dart`): several members
+  can be signed in at once. `SessionState` holds the list; `active` are those signed in with
+  a location. Each account has its own client (`accountApiProvider(id)`, with its own
+  renewal — a refused token marks only that account `needsLogin`), cache
+  (`CacheService.scoped`), sync settings, calendar password and calendar index. Ids are
+  local and never reused (`a1`, `a2`, …); someone who signs out and in again gets their id
+  back (`SettingsService.accountIdFor`, by a hash of the name), so their calendar index is
+  found again.
+  - **Lessons are shown for all accounts together**: `allBookedLessonsProvider` /
+    `allHistoryProvider` merge the per-account lists into `SharedLesson`s (keyed by location
+    *and* id — lesson numbers are a gym's own). A location's schedule is fetched **once**,
+    through the first account there (`locationAccountProvider`), never once per account;
+    who else is booked comes from their own booked lists (`bookingsAtProvider`). An account
+    whose list fails next to one that works is reported (`bookedFailuresProvider`), never
+    silently missing.
+  - **Personal pages** (profile, membership, invoices, guests, favourites, news, busyness,
+    sync settings) are about the *selected* account: `apiProvider`, `locationIdProvider` and
+    `accountIdProvider` point at it, so `content_providers.dart` knows nothing of accounts.
+    Anything that combines accounts must use the `…(accountId)` families instead.
+  - **Tests**: override `apiFactoryProvider` (id → client), never `apiProvider`. The fakes
+    keep everything per account; `store.session`, `settings.sync` etc. are the first one's.
+  - Storage from before accounts is moved to `a1` at start-up (`services/migration.dart`);
+    the background task waits for the app to have done that. `a1` keeps the calendar UIDs
+    from before (`lessonUid`), other accounts get the account in theirs.
 - **Demo mode**: `services/demo_server.dart` is a Dio `HttpClientAdapter` that answers like
   the real server; `SportivityApi.login('demo','demo')` and the `session` setter route to it
   (a restored demo session must go back to the demo, never to the network with a made-up
@@ -58,15 +82,18 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   (`utils/json.dart`): the API sometimes delivers numbers as strings and `UTC…` times
   without a zone. `BookingStatus` is an extension type around a **non-nullable** String —
   around a nullable one it drops out in a `??`.
-- **Calendar sync** (`services/calendar/`): `SyncEngine` compares the booked lessons with
-  its own index (per target calendar) and does upsert/delete through a `CalendarSyncTarget`
-  (`CalDavTarget`, `DeviceCalendarTarget`). It only touches events that are in the index,
+- **Calendar sync** (`services/calendar/`, one `syncProvider(accountId)` per account):
+  `SyncEngine` compares the booked lessons with its own index (per account and target
+  calendar, `indexScope` — two accounts may write to one calendar and must not remove each
+  other's events; with several accounts the event title says whose it is) and does
+  upsert/delete through a `CalendarSyncTarget` (`CalDavTarget`, `DeviceCalendarTarget`). It only touches events that are in the index,
   and saves the index after every write (the OS may stop the background task halfway);
   lessons that are *in the past* stay where they are. It is only called after a successful
   fetch — an empty list caused by a network error, or the offline copy, must never reach the
   calendar (`BookedLessonsNotifier.refreshAndSync`). On Android it also runs every three hours
   via workmanager (`services/background_sync.dart`), which goes through
-  `BookedLessonsFetcher` directly: reading the notifier would run its build and fetch twice.
+  `BookedLessonsFetcher` directly (reading the notifier would run its build and fetch twice)
+  for every account that syncs, one after the other.
   `SyncNotifier.run` never drops a list: one that arrives mid-sync is synced right after,
   and a lock held by the other isolate is waited for. Status is written onto the settings
   as they are in storage *now* (`_update`), not as they were when the sync started.
@@ -94,10 +121,14 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   ten minutes away the schedule, the busyness charts and the booked lessons (with the
   calendar) are fetched again. Not on every return.
 - **Lesson page**: a tapped card goes through `openLesson`, which leaves the lesson in
-  `lessonPreviewsProvider`; the page draws that at once and `lessonProvider` falls back on
-  it (or on the stored booked details) when the server is unreachable. The URL stays just
-  the id. The button is disabled until the full lesson is in: a status from a list may be
-  old. A lesson that `hasStarted` can be neither booked nor cancelled.
+  `lessonPreviewsProvider`; the page draws that at once and `lessonProvider((account, id))`
+  falls back on it (or on the stored booked details) when the server is unreachable. The
+  URL stays just the id, plus `?location=` only when the accounts go to more than one
+  location. With several accounts at the location every account gets its own line, status
+  and button (each from its *own* copy of the lesson) and there is "Book for everyone",
+  which goes through them one by one. A button is disabled until that account's full lesson
+  is in: a status from a list may be old. A lesson that `hasStarted` can be neither booked
+  nor cancelled.
 - **Errors** carry an `AppError` code, not a sentence; `describeError` in `utils/errors.dart`
   turns it into text in the user's language. What the server itself says takes precedence.
   Never show `'$e'`.
@@ -148,9 +179,13 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   `describeError`.
 - Pitfall: `future.whenComplete(() => map.remove(key))` returns the removed future and
   whenComplete waits for it — so for itself. Use braces.
-- **Secrets** live in `CredentialStore` (keyring). On web there is no keyring, so passwords
-  are never stored there; only the session token, in `sessionStorage` (survives a reload,
-  gone with the tab).
+- **Secrets** live in `CredentialStore` (keyring), per account. On web there is no keyring:
+  the session token is in `sessionStorage` (survives a reload, gone with the tab) and
+  nothing else is kept, unless "stay signed in" is ticked (off by default there). Then
+  password, session and calendar password go into `services/web_vault_web.dart`: AES-GCM in
+  `localStorage` under a non-extractable WebCrypto key in IndexedDB. That keeps them out of
+  storage dumps, not away from script running in the page — the CSP is the defence there,
+  and the About page, `web/index.html` and the README say it as it is.
 - **Router**: auto_route with `SessionGuard` (not logged in → login, no location →
   location picker). `main.dart` creates the `ProviderContainer` itself so the guard can
   reach it.
@@ -158,7 +193,8 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   without `confirmAction` (`widgets/confirm_action.dart`) showing what, from when and for
   how much; `irreversible: true` (cancel, withdraw) asks a second time.
   - `joinLesson` sends `BuyLesson: false`; only after `ShowFinancialPopup` *and* a
-    confirmation that shows the amount does it go again with `true`.
+    confirmation that shows the amount does it go again with `true` — per account, with
+    the account's name in the question, also when booking for everyone.
   - Add-ons: our question first, then `AddOn/TurnOnOff` returns the gym's terms and the
     user is asked again before `TurnOnOffConfirmation` (in case step one already acts).
   - Paying: `Payment/*` only returns a Sisow page (`DeviceType: Web`), opened in the browser

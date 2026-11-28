@@ -176,7 +176,8 @@ class MoreScreen extends ConsumerWidget {
             item(
               Icons.place_outlined,
               l10n.moreLocation,
-              LocationRoute(),
+              // Of the account this page is about, not of one that still has to choose.
+              LocationRoute(account: session?.selected?.id),
               subtitle: location?.name,
             ),
           ]),

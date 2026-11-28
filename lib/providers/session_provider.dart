@@ -65,6 +65,9 @@ class SessionState {
 
   /// The selected account is the demo.
   bool get demo => selected?.demo ?? false;
+
+  /// Some of the lessons on screen are the demo's: made up, next to real ones or not.
+  bool get showsDemo => accounts.any((a) => a.demo && a.ready);
   Location? get location => selected?.location;
 
   /// The account someone signing in as [user] already has here: by name, or else the one

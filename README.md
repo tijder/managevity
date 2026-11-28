@@ -18,6 +18,9 @@ getting them into your own calendar, without the official app.
   - **CalDAV** directly (Nextcloud and other servers), with an app password.
 
   The app only touches events it created itself.
+- **Several accounts side by side** (a household, or one person at two gyms): the schedule
+  and "My lessons" show everyone's bookings together, a class can be booked per person or
+  for everyone at once, and each account syncs to a calendar of its own choosing.
 - How busy the gym is, news and notifications, invoices (PDF), your details, the language
   and channels your gym may use, contact details and house rules
 - **Your membership**: bring a guest, switch add-ons on or off, freeze, cancel or withdraw,

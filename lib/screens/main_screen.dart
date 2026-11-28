@@ -18,7 +18,7 @@ class MainScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).value;
-    final demo = session?.demo ?? false;
+    final demo = session?.showsDemo ?? false;
     final expired = [
       for (final a in session?.accounts ?? const <Account>[])
         if (a.needsLogin) a,
