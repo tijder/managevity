@@ -12,6 +12,7 @@ import '../providers/content_providers.dart';
 import '../providers/services.dart';
 import '../router/app_router.dart';
 import '../providers/session_provider.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/payment_page.dart';
 import '../widgets/async_view.dart';
@@ -42,7 +43,10 @@ class MembershipsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.moreMemberships),
-        actions: [RefreshAction(onRefresh: refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: refresh),
+        ],
       ),
       body: Refreshable(
         onRefresh: refresh,

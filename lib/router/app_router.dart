@@ -6,6 +6,7 @@ import '../models/lesson.dart';
 import '../providers/lessons_provider.dart';
 import '../providers/session_provider.dart';
 import '../screens/about_screen.dart';
+import '../screens/accounts_screen.dart';
 import '../screens/busy_screen.dart';
 import '../screens/favourites_screen.dart';
 import '../screens/guests_screen.dart';
@@ -52,6 +53,7 @@ class AppRouter extends RootStackRouter {
         ],
       ),
       AutoRoute(path: '/lesson/:id', page: LessonDetailRoute.page, guards: [guard]),
+      AutoRoute(path: '/accounts', page: AccountsRoute.page, guards: [guard]),
       AutoRoute(path: '/sync', page: SyncSettingsRoute.page, guards: [guard]),
       AutoRoute(path: '/favourites', page: FavouritesRoute.page, guards: [guard]),
       AutoRoute(path: '/news', page: NewsRoute.page, guards: [guard]),
@@ -87,14 +89,15 @@ class SessionGuard extends AutoRouteGuard {
         : resolver.pendingRoutes.last;
     final requested = _requestedPath(destination);
     // The stops along the way (sign in, choose a location) are never a destination.
-    if (!const {'/', '/login', '/location'}.contains(requested)) {
+    // (By path alone: both take a query that says which account.)
+    if (!const {'/', '/login', '/location'}.contains(requested.split('?').first)) {
       _container.read(pendingPathProvider.notifier).set(requested);
     }
 
     if (!session.loggedIn) {
-      resolver.redirectUntil(const LoginRoute());
+      resolver.redirectUntil(LoginRoute());
     } else if (resolver.routeName != LocationRoute.name) {
-      resolver.redirectUntil(const LocationRoute());
+      resolver.redirectUntil(LocationRoute());
     } else {
       resolver.next();
     }
@@ -132,10 +135,7 @@ Future<void> continueAfterSession(StackRouter router, WidgetRef ref) async {
   final session = ref.read(sessionProvider).value;
   if (session?.pending != null || session?.ready != true) {
     // An account added next to one that is in use keeps the main screen underneath.
-    await router.replaceAll([
-      if (session?.ready ?? false) const MainRoute(),
-      const LocationRoute(),
-    ]);
+    await router.replaceAll([if (session?.ready ?? false) const MainRoute(), LocationRoute()]);
     return;
   }
   final path = ref.read(pendingPathProvider.notifier).take();

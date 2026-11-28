@@ -13,6 +13,7 @@ import '../providers/session_provider.dart';
 import '../providers/sync_provider.dart';
 import '../services/calendar/calendar_sync_target.dart';
 import '../services/credential_store.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/responsive.dart';
 
@@ -114,7 +115,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.moreSync)),
+      appBar: AppBar(title: Text(l10n.moreSync), actions: const [AccountAction()]),
       body: AsyncView(
         value: ref.watch(syncProvider),
         onRetry: () => ref.invalidate(syncProvider),

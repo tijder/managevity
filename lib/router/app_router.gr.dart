@@ -27,6 +27,22 @@ class AboutRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [AccountsScreen]
+class AccountsRoute extends PageRouteInfo<void> {
+  const AccountsRoute({List<PageRouteInfo>? children})
+    : super(AccountsRoute.name, initialChildren: children);
+
+  static const String name = 'AccountsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const AccountsScreen();
+    },
+  );
+}
+
+/// generated route for
 /// [BusyScreen]
 class BusyRoute extends PageRouteInfo<void> {
   const BusyRoute({List<PageRouteInfo>? children})
@@ -191,34 +207,108 @@ class LessonDetailRouteArgs {
 
 /// generated route for
 /// [LocationScreen]
-class LocationRoute extends PageRouteInfo<void> {
-  const LocationRoute({List<PageRouteInfo>? children})
-    : super(LocationRoute.name, initialChildren: children);
+class LocationRoute extends PageRouteInfo<LocationRouteArgs> {
+  LocationRoute({Key? key, String? account, List<PageRouteInfo>? children})
+    : super(
+        LocationRoute.name,
+        args: LocationRouteArgs(key: key, account: account),
+        rawQueryParams: {'account': account},
+        initialChildren: children,
+      );
 
   static const String name = 'LocationRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const LocationScreen();
+      final queryParams = data.queryParams;
+      final args = data.argsAs<LocationRouteArgs>(
+        orElse: () =>
+            LocationRouteArgs(account: queryParams.optString('account')),
+      );
+      return LocationScreen(key: args.key, account: args.account);
     },
   );
 }
 
+class LocationRouteArgs {
+  const LocationRouteArgs({this.key, this.account});
+
+  final Key? key;
+
+  final String? account;
+
+  @override
+  String toString() {
+    return 'LocationRouteArgs{key: $key, account: $account}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! LocationRouteArgs) return false;
+    return key == other.key && account == other.account;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ account.hashCode;
+}
+
 /// generated route for
 /// [LoginScreen]
-class LoginRoute extends PageRouteInfo<void> {
-  const LoginRoute({List<PageRouteInfo>? children})
-    : super(LoginRoute.name, initialChildren: children);
+class LoginRoute extends PageRouteInfo<LoginRouteArgs> {
+  LoginRoute({
+    Key? key,
+    String? account,
+    bool add = false,
+    List<PageRouteInfo>? children,
+  }) : super(
+         LoginRoute.name,
+         args: LoginRouteArgs(key: key, account: account, add: add),
+         rawQueryParams: {'account': account, 'add': add},
+         initialChildren: children,
+       );
 
   static const String name = 'LoginRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const LoginScreen();
+      final queryParams = data.queryParams;
+      final args = data.argsAs<LoginRouteArgs>(
+        orElse: () => LoginRouteArgs(
+          account: queryParams.optString('account'),
+          add: queryParams.getBool('add', false),
+        ),
+      );
+      return LoginScreen(key: args.key, account: args.account, add: args.add);
     },
   );
+}
+
+class LoginRouteArgs {
+  const LoginRouteArgs({this.key, this.account, this.add = false});
+
+  final Key? key;
+
+  final String? account;
+
+  final bool add;
+
+  @override
+  String toString() {
+    return 'LoginRouteArgs{key: $key, account: $account, add: $add}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! LoginRouteArgs) return false;
+    return key == other.key && account == other.account && add == other.add;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ account.hashCode ^ add.hashCode;
 }
 
 /// generated route for

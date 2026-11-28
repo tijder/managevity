@@ -10,6 +10,7 @@ import '../providers/content_providers.dart';
 import '../providers/services.dart';
 import '../providers/session_provider.dart';
 import '../utils/errors.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/refreshable.dart';
@@ -90,7 +91,10 @@ class _GuestsScreenState extends ConsumerState<GuestsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.moreGuests),
-        actions: [RefreshAction(onRefresh: _refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: _refresh),
+        ],
       ),
       floatingActionButton: allowed
           ? FloatingActionButton.extended(

@@ -122,11 +122,7 @@ void main() {
   test('signing one account out leaves the other, its cache and its calendar', () async {
     final container = build(accounts: const [robin, sam], signedIn: {'a1', 'a2'});
     for (final id in ['a1', 'a2']) {
-      store.calDavs[id] = CalDavCredentials(
-        baseUrl: 'https://d',
-        username: id,
-        password: 'p',
-      );
+      store.calDavs[id] = CalDavCredentials(baseUrl: 'https://d', username: id, password: 'p');
       settings.syncs[id] = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
       await cache.saveLessons('$id/booked:7', [lessonFixture(start: DateTime(2026, 9, 22, 19))]);
     }

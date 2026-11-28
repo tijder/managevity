@@ -1706,6 +1706,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Taking out this membership, or switching to it, goes through your gym.'**
   String get offerViaGym;
+
+  /// No description provided for @accountsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get accountsTitle;
+
+  /// No description provided for @accountsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons are shown for all accounts together. Profile, membership, invoices and the calendar sync are those of the account you pick here.'**
+  String get accountsHint;
+
+  /// No description provided for @accountsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get accountsAdd;
+
+  /// No description provided for @accountsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 account} other{{count} accounts}}'**
+  String accountsCount(int count);
+
+  /// No description provided for @accountNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'Account {number}'**
+  String accountNumbered(int number);
+
+  /// No description provided for @accountNeedsLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Sign in again'**
+  String get accountNeedsLogin;
+
+  /// No description provided for @accountNeedsLoginBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is signed out. Tap to sign in again.'**
+  String accountNeedsLoginBanner(String name);
+
+  /// No description provided for @accountNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'No location chosen yet'**
+  String get accountNoLocation;
+
+  /// No description provided for @accountSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out {name}'**
+  String accountSignOut(String name);
+
+  /// No description provided for @accountSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch account'**
+  String get accountSwitch;
+
+  /// No description provided for @accountShownFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {name}'**
+  String accountShownFor(String name);
+
+  /// No description provided for @loginAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get loginAddTitle;
+
+  /// No description provided for @loginAgainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get loginAgainTitle;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

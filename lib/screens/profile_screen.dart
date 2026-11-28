@@ -9,6 +9,7 @@ import '../providers/content_providers.dart';
 import '../providers/services.dart';
 import '../providers/session_provider.dart';
 import '../models/profile_settings.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/photo_editor.dart';
 import '../widgets/responsive.dart';
@@ -20,7 +21,7 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.moreProfile)),
+    appBar: AppBar(title: Text(context.l10n.moreProfile), actions: const [AccountAction()]),
     body: AsyncView(
       value: ref.watch(userContentProvider),
       placeholder: placeholderUserContent,

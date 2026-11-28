@@ -9,6 +9,7 @@ import '../providers/services.dart';
 import '../providers/session_provider.dart';
 import '../utils/errors.dart';
 import '../utils/pdf_opener.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/refreshable.dart';
 import '../widgets/responsive.dart';
@@ -31,7 +32,10 @@ class OffersScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(upgradeFrom == null ? l10n.moreOffers : l10n.offersSwitchTitle),
-        actions: [RefreshAction(onRefresh: refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: refresh),
+        ],
       ),
       body: Refreshable(
         onRefresh: refresh,

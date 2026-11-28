@@ -10,6 +10,7 @@ import '../providers/content_providers.dart';
 import '../providers/services.dart';
 import '../providers/session_provider.dart';
 import '../utils/pdf_opener.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/payment_page.dart';
 import '../widgets/async_view.dart';
@@ -99,7 +100,10 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> with RefreshAft
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.moreInvoices),
-        actions: [RefreshAction(onRefresh: refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: refresh),
+        ],
       ),
       body: Refreshable(
         onRefresh: refresh,

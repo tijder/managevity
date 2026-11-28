@@ -268,5 +268,18 @@
   "offerConditions": "Voorwaarden",
   "offerRequired": "verplicht",
   "offerIbanRequired": "Een rekeningnummer (IBAN) is verplicht.",
-  "offerViaGym": "Dit abonnement afsluiten, of ernaar overstappen, gaat via je sportschool."
+  "offerViaGym": "Dit abonnement afsluiten, of ernaar overstappen, gaat via je sportschool.",
+  "accountsTitle": "Accounts",
+  "accountsHint": "Lessen worden voor alle accounts samen getoond. Profiel, abonnement, facturen en de agenda-sync zijn die van het account dat je hier kiest.",
+  "accountsAdd": "Account toevoegen",
+  "accountsCount": "{count, plural, =1{1 account} other{{count} accounts}}",
+  "accountNumbered": "Account {number}",
+  "accountNeedsLogin": "Uitgelogd. Log opnieuw in",
+  "accountNeedsLoginBanner": "{name} is uitgelogd. Tik om opnieuw in te loggen.",
+  "accountNoLocation": "Nog geen locatie gekozen",
+  "accountSignOut": "{name} uitloggen",
+  "accountSwitch": "Wissel van account",
+  "accountShownFor": "Je bekijkt {name}",
+  "loginAddTitle": "Account toevoegen",
+  "loginAgainTitle": "Opnieuw inloggen"
 }

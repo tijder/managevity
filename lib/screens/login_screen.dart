@@ -11,7 +11,17 @@ import '../router/app_router.dart';
 
 @RoutePage()
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    @QueryParam('account') this.account,
+    @QueryParam('add') this.add = false,
+  });
+
+  /// Signing in again to this account, after its session ran out.
+  final String? account;
+
+  /// Adding someone next to whoever is signed in already.
+  final bool add;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -26,6 +36,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _sending = false;
   bool _showPassword = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Signing in again: the name is known, only the password is asked for.
+    final known = ref.read(sessionProvider).value?.account(widget.account);
+    if (known != null) _user.text = known.user;
+  }
 
   @override
   void dispose() {
@@ -43,7 +61,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .login(_user.text.trim(), _password.text, remember: _remember && !kIsWeb);
+          .login(
+            _user.text.trim(),
+            _password.text,
+            remember: _remember && !kIsWeb,
+            account: widget.account,
+          );
       if (mounted) {
         await continueAfterSession(context.router, ref);
       }
@@ -77,7 +100,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    // Next to someone who is signed in there is a way back; the first sign-in has none.
+    final others = ref.watch(sessionProvider).value?.ready ?? false;
+    final again = ref.watch(sessionProvider).value?.account(widget.account) != null;
     return Scaffold(
+      appBar: others || again
+          ? AppBar(title: Text(again ? l10n.loginAgainTitle : l10n.loginAddTitle))
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

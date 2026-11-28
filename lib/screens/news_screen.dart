@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../l10n/l10n.dart';
 import '../providers/content_providers.dart';
 import '../utils/html_text.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/responsive.dart';
 import '../widgets/placeholders.dart';
@@ -27,7 +28,10 @@ class NewsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(notifications ? l10n.moreNotifications : l10n.moreNews),
-        actions: [RefreshAction(onRefresh: refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: refresh),
+        ],
       ),
       body: Refreshable(
         onRefresh: refresh,

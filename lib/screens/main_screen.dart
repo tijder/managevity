@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account.dart';
 import '../providers/lessons_provider.dart';
 import '../providers/session_provider.dart';
 import '../router/app_router.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/resume_refresh.dart';
 
 @RoutePage()
@@ -15,7 +17,12 @@ class MainScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final demo = ref.watch(sessionProvider).value?.demo ?? false;
+    final session = ref.watch(sessionProvider).value;
+    final demo = session?.demo ?? false;
+    final expired = [
+      for (final a in session?.accounts ?? const <Account>[])
+        if (a.needsLogin) a,
+    ];
     final offline = ref.watch(offlineProvider);
     final l10n = context.l10n;
     final destinations = [
@@ -49,14 +56,19 @@ class MainScreen extends ConsumerWidget {
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(
-                    child: _StatusFrame(demo: demo, offline: offline, child: child),
+                    child: _StatusFrame(
+                      demo: demo,
+                      offline: offline,
+                      expired: expired,
+                      child: child,
+                    ),
                   ),
                 ],
               ),
             );
           }
           return Scaffold(
-            body: _StatusFrame(demo: demo, offline: offline, child: child),
+            body: _StatusFrame(demo: demo, offline: offline, expired: expired, child: child),
             bottomNavigationBar: NavigationBar(
               selectedIndex: tabs.activeIndex,
               onDestinationSelected: tabs.setActiveIndex,
@@ -78,35 +90,52 @@ class MainScreen extends ConsumerWidget {
 
 /// Strips across the top for states the user must not miss: the demo (so nobody mistakes
 /// made-up lessons for a real booking) and offline (so nobody trusts a list that may be
-/// hours old — a lesson shown as free may long be full).
+/// hours old — a lesson shown as free may long be full), and an account whose session ran
+/// out (its lessons are missing from the lists until it signs in again).
 class _StatusFrame extends StatelessWidget {
-  const _StatusFrame({required this.demo, required this.offline, required this.child});
+  const _StatusFrame({
+    required this.demo,
+    required this.offline,
+    required this.expired,
+    required this.child,
+  });
 
   final bool demo;
   final bool offline;
+  final List<Account> expired;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (!demo && !offline) return child;
+    if (!demo && !offline && expired.isEmpty) return child;
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
 
-    Widget strip(IconData icon, String text, Color background, Color foreground) => Material(
+    Widget strip(
+      IconData icon,
+      String text,
+      Color background,
+      Color foreground, {
+      VoidCallback? onTap,
+    }) => Material(
       color: background,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: foreground),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: foreground),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground),
+                ),
               ),
-            ),
-          ],
+              if (onTap != null) Icon(Icons.chevron_right, size: 18, color: foreground),
+            ],
+          ),
         ),
       ),
     );
@@ -126,6 +155,14 @@ class _StatusFrame extends StatelessWidget {
                     l10n.demoBanner,
                     scheme.tertiaryContainer,
                     scheme.onTertiaryContainer,
+                  ),
+                for (final account in expired)
+                  strip(
+                    Icons.lock_outline,
+                    l10n.accountNeedsLoginBanner(accountLabel(l10n, account)),
+                    scheme.errorContainer,
+                    scheme.onErrorContainer,
+                    onTap: () => context.router.root.push(LoginRoute(account: account.id)),
                   ),
                 if (offline)
                   strip(

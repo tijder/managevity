@@ -918,4 +918,60 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get offerViaGym =>
       'Dit abonnement afsluiten, of ernaar overstappen, gaat via je sportschool.';
+
+  @override
+  String get accountsTitle => 'Accounts';
+
+  @override
+  String get accountsHint =>
+      'Lessen worden voor alle accounts samen getoond. Profiel, abonnement, facturen en de agenda-sync zijn die van het account dat je hier kiest.';
+
+  @override
+  String get accountsAdd => 'Account toevoegen';
+
+  @override
+  String accountsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountNumbered(int number) {
+    return 'Account $number';
+  }
+
+  @override
+  String get accountNeedsLogin => 'Uitgelogd. Log opnieuw in';
+
+  @override
+  String accountNeedsLoginBanner(String name) {
+    return '$name is uitgelogd. Tik om opnieuw in te loggen.';
+  }
+
+  @override
+  String get accountNoLocation => 'Nog geen locatie gekozen';
+
+  @override
+  String accountSignOut(String name) {
+    return '$name uitloggen';
+  }
+
+  @override
+  String get accountSwitch => 'Wissel van account';
+
+  @override
+  String accountShownFor(String name) {
+    return 'Je bekijkt $name';
+  }
+
+  @override
+  String get loginAddTitle => 'Account toevoegen';
+
+  @override
+  String get loginAgainTitle => 'Opnieuw inloggen';
 }

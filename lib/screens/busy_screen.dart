@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../models/heatmap.dart';
 import '../providers/content_providers.dart';
 import '../utils/dates.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/responsive.dart';
 import '../widgets/placeholders.dart';
@@ -33,7 +34,10 @@ class BusyScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.busyTitle),
-        actions: [RefreshAction(onRefresh: refresh)],
+        actions: [
+          const AccountAction(),
+          RefreshAction(onRefresh: refresh),
+        ],
       ),
       body: Refreshable(
         onRefresh: refresh,

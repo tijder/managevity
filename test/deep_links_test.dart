@@ -7,17 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:managevity/l10n/l10n.dart';
+import 'package:managevity/models/account.dart';
 import 'package:managevity/models/gym_extras.dart';
+import 'package:managevity/models/location.dart';
 import 'package:managevity/models/session.dart';
 import 'package:managevity/providers/services.dart';
+import 'package:managevity/providers/session_provider.dart';
 import 'package:managevity/providers/sync_provider.dart';
 import 'package:managevity/router/app_router.dart';
 import 'package:managevity/screens/about_screen.dart';
+import 'package:managevity/screens/accounts_screen.dart';
 import 'package:managevity/screens/guests_screen.dart';
 import 'package:managevity/screens/invoices_screen.dart';
 import 'package:managevity/screens/lesson_detail_screen.dart';
 import 'package:managevity/screens/location_screen.dart';
 import 'package:managevity/screens/login_screen.dart';
+import 'package:managevity/screens/main_screen.dart';
 import 'package:managevity/screens/my_lessons_screen.dart';
 import 'package:managevity/services/calendar/sync_engine.dart';
 import 'package:managevity/utils/dates.dart';
@@ -25,6 +30,8 @@ import 'package:managevity/utils/dates.dart';
 import 'fixtures/fixtures.dart';
 
 // The whole app with its real router: what happens when someone opens a URL directly.
+late ProviderContainer _container;
+
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
@@ -37,6 +44,8 @@ void main() {
     bool hasLocation = true,
     List<GymButton> buttons = const [],
     List<Uri>? opened,
+    List<Account>? accounts,
+    Set<String> signedIn = const {},
   }) async {
     tester.view.physicalSize = const Size(500, 1200);
     tester.view.devicePixelRatio = 1;
@@ -46,14 +55,19 @@ void main() {
       lessons: [lessonFixture(id: 5, description: 'Judo', start: tomorrow)],
     )..buttonList = buttons;
     final store = FakeCredentialStore(session: loggedIn ? const Session(token: 'fake') : null);
+    for (final id in signedIn) {
+      store.sessions[id] = const Session(token: 'fake');
+    }
     api.session = store.session;
-    final container = ProviderContainer(
+    final container = _container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
         apiFactoryProvider.overrideWithValue((_) => api),
         credentialStoreProvider.overrideWithValue(store),
         settingsServiceProvider.overrideWithValue(
-          FakeSettingsService(location: hasLocation ? (7, 'Downtown') : null),
+          accounts != null
+              ? FakeSettingsService(accounts: accounts)
+              : FakeSettingsService(location: hasLocation ? (7, 'Downtown') : null),
         ),
         cacheServiceProvider.overrideWithValue(FakeCacheService()),
         syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
@@ -127,6 +141,8 @@ void main() {
   testWidgets('signing out asks first, and only then signs out', (tester) async {
     await pumpApp(tester, url: '/more');
     await tester.scrollUntilVisible(find.text('Sign out'), 300);
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign out?'), findsOneWidget);
@@ -206,6 +222,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AboutScreen), findsOneWidget);
     await _cleanup();
+  });
+
+  group('several accounts', () {
+    const downtown = Location(id: 7, name: 'Downtown');
+    const robin = Account(id: 'a1', user: 'robin', name: 'Robin Example', location: downtown);
+    const sam = Account(id: 'a2', user: 'sam', name: 'Sam Example', location: downtown);
+    SessionState session() => _container.read(sessionProvider).value!;
+
+    testWidgets('the accounts page lists everyone; a tap picks whose pages to see', (tester) async {
+      await pumpApp(
+        tester,
+        url: '/accounts',
+        accounts: const [robin, sam],
+        signedIn: {'a1', 'a2'},
+        loggedIn: false,
+      );
+      expect(find.byType(AccountsScreen), findsOneWidget);
+      expect(find.text('Robin Example'), findsOneWidget);
+      expect(find.text('Sam Example'), findsOneWidget);
+      expect(session().selected?.id, 'a1');
+
+      await tester.tap(find.text('Sam Example'));
+      await tester.pumpAndSettle();
+      expect(session().selected?.id, 'a2');
+
+      // Signing one out asks first and leaves the other where they were.
+      await tester.tap(find.byTooltip('Sign out Sam Example'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountsScreen), findsOneWidget);
+      expect(find.text('Sam Example'), findsNothing);
+      expect([for (final a in session().accounts) a.id], ['a1']);
+      await _cleanup();
+    });
+
+    testWidgets('someone can be added next to whoever is signed in', (tester) async {
+      await pumpApp(tester, url: '/accounts', accounts: const [robin], signedIn: {'a1'});
+      await tester.tap(find.text('Add account'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      // There is a way back: this is not the first sign-in.
+      expect(find.widgetWithText(AppBar, 'Add account'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).first, 'sam');
+      await tester.enterText(find.byType(TextFormField).last, 'pw');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      // One location to choose from, so that is chosen; on to the lessons.
+      expect(find.byType(MainScreen), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+      expect([for (final a in session().active) (a.id, a.user)], [('a1', 'robin'), ('a2', 'sam')]);
+      expect(session().selected?.id, 'a1');
+      await _cleanup();
+    });
+
+    testWidgets('an account whose session ran out is flagged, and signs in again in place', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        url: '/',
+        accounts: const [robin, sam],
+        signedIn: {'a1'},
+        loggedIn: false,
+      );
+      // The others carry on: the lessons are there, with a strip about the one that is out.
+      expect(find.byType(MainScreen), findsOneWidget);
+      await tester.tap(find.text('Sam Example is signed out. Tap to sign in again.'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Sign in again'), findsOneWidget);
+      // The name is known; only the password is asked for.
+      expect(find.widgetWithText(TextFormField, 'sam'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).last, 'pw');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MainScreen), findsOneWidget);
+      expect(find.textContaining('is signed out'), findsNothing);
+      expect(session().active, hasLength(2));
+      await _cleanup();
+    });
+
+    testWidgets('one account: no switcher and nobody marked', (tester) async {
+      await pumpApp(tester, url: '/more');
+      expect(find.byTooltip('Switch account'), findsNothing);
+      expect(find.text('1 account'), findsOneWidget);
+      await _cleanup();
+    });
   });
 }
 

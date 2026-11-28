@@ -11,7 +11,10 @@ import '../widgets/placeholders.dart';
 
 @RoutePage()
 class LocationScreen extends ConsumerWidget {
-  const LocationScreen({super.key});
+  const LocationScreen({super.key, @QueryParam('account') this.account});
+
+  /// Whose location; without it, whoever has none yet, or else the selected account.
+  final String? account;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -19,7 +22,7 @@ class LocationScreen extends ConsumerWidget {
     // Whoever has just signed in and has no location yet; otherwise the selected account,
     // changing theirs.
     final session = ref.watch(sessionProvider).value;
-    final account = session?.pending ?? session?.selected;
+    final account = session?.account(this.account) ?? session?.pending ?? session?.selected;
     final current = account?.location;
     final locations = locationsProvider(account?.id ?? '');
     return Scaffold(

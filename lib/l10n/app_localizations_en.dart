@@ -918,4 +918,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get offerViaGym =>
       'Taking out this membership, or switching to it, goes through your gym.';
+
+  @override
+  String get accountsTitle => 'Accounts';
+
+  @override
+  String get accountsHint =>
+      'Lessons are shown for all accounts together. Profile, membership, invoices and the calendar sync are those of the account you pick here.';
+
+  @override
+  String get accountsAdd => 'Add account';
+
+  @override
+  String accountsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountNumbered(int number) {
+    return 'Account $number';
+  }
+
+  @override
+  String get accountNeedsLogin => 'Signed out. Sign in again';
+
+  @override
+  String accountNeedsLoginBanner(String name) {
+    return '$name is signed out. Tap to sign in again.';
+  }
+
+  @override
+  String get accountNoLocation => 'No location chosen yet';
+
+  @override
+  String accountSignOut(String name) {
+    return 'Sign out $name';
+  }
+
+  @override
+  String get accountSwitch => 'Switch account';
+
+  @override
+  String accountShownFor(String name) {
+    return 'Showing $name';
+  }
+
+  @override
+  String get loginAddTitle => 'Add account';
+
+  @override
+  String get loginAgainTitle => 'Sign in again';
 }
