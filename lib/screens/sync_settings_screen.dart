@@ -38,7 +38,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(credentialStoreProvider).readCalDav().then((c) {
+    ref.read(credentialStoreProvider).readCalDav(ref.read(accountIdProvider)).then((c) {
       if (c == null || !mounted) return;
       _url.text = c.baseUrl;
       _username.text = c.username;

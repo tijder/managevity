@@ -106,7 +106,7 @@ void main() {
             );
           final container = ProviderContainer(
             overrides: [
-              apiProvider.overrideWithValue(api),
+              apiFactoryProvider.overrideWithValue((_) => api),
               credentialStoreProvider.overrideWithValue(store),
               settingsServiceProvider.overrideWithValue(settings),
               cacheServiceProvider.overrideWithValue(FakeCacheService()),

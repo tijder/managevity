@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'l10n/l10n.dart';
 import 'router/app_router.dart';
 import 'services/background_sync.dart';
+import 'services/migration.dart';
 import 'services/storage.dart';
 import 'theme.dart';
 import 'utils/errors.dart';
@@ -22,6 +23,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureUrlStrategy();
   await initStorage();
+  await migrateStorage();
   await initializeDateFormatting();
   await registerBackgroundSync();
 

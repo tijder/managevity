@@ -21,7 +21,7 @@ Widget testApp(
   api.session ??= store.session;
   return ProviderScope(
     overrides: [
-      apiProvider.overrideWithValue(api),
+      apiFactoryProvider.overrideWithValue((_) => api),
       credentialStoreProvider.overrideWithValue(store),
       settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
       cacheServiceProvider.overrideWithValue(FakeCacheService()),

@@ -161,12 +161,16 @@ Future<void> refreshSchedule(WidgetRef ref, DateTime day) async {
 /// [BookedLessonsNotifier] so that the background task can fetch and sync without first
 /// running the notifier's build — which fetches too, and would double every call.
 class BookedLessonsFetcher {
-  BookedLessonsFetcher(this._api, this._cache);
+  BookedLessonsFetcher(this._api, this._cache, this._account);
 
   final SportivityApi _api;
   final CacheService _cache;
 
-  static String cacheKey(int locationId) => 'booked:$locationId';
+  /// Whose lessons: the offline copy and the details are kept per account.
+  final String _account;
+
+  String cacheKey(int locationId) => CacheService.scoped(_account, 'booked:$locationId');
+  String get _detailsKey => CacheService.scoped(_account, 'details');
 
   /// Fetches, stores and returns; throws if the list itself cannot be fetched.
   Future<List<Lesson>> fetch(int locationId) async {
@@ -187,7 +191,7 @@ class BookedLessonsFetcher {
   /// somebody else's server. Details are kept for a day and only fetched again when the
   /// lesson has been rescheduled. If fetching fails, the thin version stays.
   Future<List<Lesson>> _withDetails(List<Lesson> thin) async {
-    final known = await _cache.loadDetails();
+    final known = await _cache.loadDetails(key: _detailsKey);
     final now = clock.now();
 
     bool fresh(Lesson lesson) {
@@ -215,7 +219,7 @@ class BookedLessonsFetcher {
     // Only keep what is still booked; the rest is of no use any more.
     final ids = {for (final l in thin) l.id};
     known.removeWhere((id, _) => !ids.contains(id));
-    await _cache.saveDetails(known);
+    await _cache.saveDetails(known, key: _detailsKey);
 
     return [
       for (final lesson in thin)
@@ -228,7 +232,11 @@ class BookedLessonsFetcher {
 }
 
 final bookedLessonsFetcherProvider = Provider<BookedLessonsFetcher>(
-  (ref) => BookedLessonsFetcher(ref.watch(apiProvider), ref.watch(cacheServiceProvider)),
+  (ref) => BookedLessonsFetcher(
+    ref.watch(apiProvider),
+    ref.watch(cacheServiceProvider),
+    ref.watch(accountIdProvider),
+  ),
 );
 
 class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
@@ -243,7 +251,7 @@ class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
       return lessons;
     } on SportivityException catch (e) {
       if (!e.isUnreachable) rethrow;
-      final cached = await cache.loadLessons(BookedLessonsFetcher.cacheKey(locationId));
+      final cached = await cache.loadLessons(fetcher.cacheKey(locationId));
       if (cached.isEmpty) rethrow;
       ref.read(offlineProvider.notifier).report(offline: true);
       return cached;
@@ -310,10 +318,11 @@ final lessonHistoryProvider = FutureProvider.autoDispose<List<Lesson>>((ref) asy
   final api = ref.watch(apiProvider);
   ref.watch(cacheServiceProvider);
   final locationId = ref.watch(locationIdProvider);
+  final account = ref.watch(accountIdProvider);
   final today = dayOf(clock.now());
   return _fetchOrCached(
     ref,
-    'history:$locationId',
+    CacheService.scoped(account, 'history:$locationId'),
     () => api.bookedLessons(locationId, addDays(today, -kHistoryDays), today),
     select: (lessons) =>
         lessons.where((l) => l.isPast).toList()..sort((a, b) => b.startUtc.compareTo(a.startUtc)),
@@ -325,12 +334,13 @@ final lessonHistoryProvider = FutureProvider.autoDispose<List<Lesson>>((ref) asy
 /// per lesson. That call only happens for cards that scroll into view, exactly once per
 /// lesson.
 class PastLessonDetails {
-  PastLessonDetails(this._api, this._cache);
+  PastLessonDetails(this._api, this._cache, String account)
+    : _key = CacheService.scoped(account, 'history-details');
 
   final SportivityApi _api;
   final CacheService _cache;
 
-  static const _key = 'history-details';
+  final String _key;
   Future<Map<int, CachedLesson>>? _loaded;
   final _failed = <int>{};
   final _pending = <int, Future<Lesson?>>{};
@@ -365,7 +375,11 @@ final pastLessonDetailsProvider = Provider<PastLessonDetails>((ref) {
   // A new session starts with an empty memory; the persistent cache has already been wiped
   // on logout.
   ref.watch(sessionProvider.select((s) => s.value?.loggedIn));
-  return PastLessonDetails(ref.watch(apiProvider), ref.watch(cacheServiceProvider));
+  return PastLessonDetails(
+    ref.watch(apiProvider),
+    ref.watch(cacheServiceProvider),
+    ref.watch(accountIdProvider),
+  );
 });
 
 /// A single lesson from the history, completed with trainer and room once they are known.
@@ -403,7 +417,10 @@ final lessonProvider = FutureProvider.autoDispose.family<Lesson, int>((ref, id) 
     if (!e.isUnreachable) rethrow;
     final known =
         ref.read(lessonPreviewsProvider)[id] ??
-        (await ref.read(cacheServiceProvider).loadDetails())[id]?.lesson;
+        (await ref
+                .read(cacheServiceProvider)
+                .loadDetails(key: CacheService.scoped(ref.read(accountIdProvider), 'details')))[id]
+            ?.lesson;
     if (known == null) rethrow;
     ref.read(offlineProvider.notifier).report(offline: true);
     return known;

@@ -16,13 +16,18 @@ class LocationScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final current = ref.watch(sessionProvider).value?.location;
+    // Whoever has just signed in and has no location yet; otherwise the selected account,
+    // changing theirs.
+    final session = ref.watch(sessionProvider).value;
+    final account = session?.pending ?? session?.selected;
+    final current = account?.location;
+    final locations = locationsProvider(account?.id ?? '');
     return Scaffold(
       appBar: AppBar(title: Text(l10n.locationTitle)),
       body: AsyncView(
-        value: ref.watch(locationsProvider),
+        value: ref.watch(locations),
         placeholder: placeholderLocations,
-        onRetry: () => ref.invalidate(locationsProvider),
+        onRetry: () => ref.invalidate(locations),
         builder: (locations) => locations.isEmpty
             ? EmptyView(l10n.locationNone)
             : ResponsiveListView(
@@ -36,7 +41,9 @@ class LocationScreen extends ConsumerWidget {
                         title: Text(location.name),
                         trailing: location.id == current?.id ? const Icon(Icons.check) : null,
                         onTap: () async {
-                          await ref.read(sessionProvider.notifier).chooseLocation(location);
+                          await ref
+                              .read(sessionProvider.notifier)
+                              .chooseLocation(location, account: account?.id);
                           if (context.mounted) {
                             await continueAfterSession(context.router, ref);
                           }

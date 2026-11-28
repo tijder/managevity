@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account.dart';
 import '../models/customer.dart';
 import '../models/lesson.dart';
 import '../models/sync_settings.dart';
@@ -60,6 +61,7 @@ AppLocalizations _eventL10n() {
 
 CalendarEvent eventForLesson(
   Lesson lesson, {
+  String account = Account.firstId,
   Venue venue = const Venue(),
   Duration? reminder,
   AppLocalizations? l10n,
@@ -67,7 +69,7 @@ CalendarEvent eventForLesson(
   final t = l10n ?? _eventL10n();
   final info = lesson.additionalInformation;
   return CalendarEvent(
-    uid: lessonUid(lesson.id),
+    uid: lessonUid(lesson.id, account),
     title: lesson.description,
     startUtc: lesson.startUtc,
     endUtc: lesson.endUtc,
@@ -98,6 +100,10 @@ final syncLockProvider = Provider<SyncLock>((ref) => withSyncLock);
 /// Android).
 typedef SyncTargetFactory = Future<CalendarSyncTarget?> Function(SyncTargetKind kind);
 
+/// Whose calendar sync this is: the selected account's. Each account has its own settings,
+/// calendar password and index.
+String _account(Ref ref) => ref.read(accountIdProvider);
+
 final syncTargetFactoryProvider = Provider<SyncTargetFactory>((ref) {
   final store = ref.watch(credentialStoreProvider);
   return (kind) async {
@@ -107,7 +113,7 @@ final syncTargetFactoryProvider = Provider<SyncTargetFactory>((ref) {
       case SyncTargetKind.deviceCalendar:
         return deviceCalendarSupported ? DeviceCalendarTarget() : null;
       case SyncTargetKind.calDav:
-        final c = await store.readCalDav();
+        final c = await store.readCalDav(_account(ref));
         if (c == null) return null;
         return CalDavTarget(baseUrl: c.baseUrl, username: c.username, password: c.password);
     }
@@ -127,7 +133,11 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   static const _lockRetries = 6;
 
   @override
-  Future<SyncSettings> build() => ref.watch(settingsServiceProvider).getSync();
+  Future<SyncSettings> build() async {
+    final account = ref.watch(selectedAccountIdProvider);
+    final settings = ref.watch(settingsServiceProvider);
+    return account == null ? const SyncSettings() : settings.getSync(account);
+  }
 
   /// Completes when no sync is running (any more).
   Future<void> get idle async {
@@ -141,8 +151,9 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   /// task (another isolate) may have written a status.
   Future<void> _update(SyncSettings Function(SyncSettings) change) async {
     final service = ref.read(settingsServiceProvider);
-    final settings = change(await service.getSync());
-    await service.setSync(settings);
+    final account = _account(ref);
+    final settings = change(await service.getSync(account));
+    await service.setSync(account, settings);
     if (ref.mounted) state = AsyncData(settings);
   }
 
@@ -215,14 +226,20 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
       final reminder = settings.reminderMinutes == null
           ? null
           : Duration(minutes: settings.reminderMinutes!);
-      final engine = SyncEngine(target: target, store: ref.read(syncIndexStoreProvider));
+      final account = _account(ref);
+      final engine = SyncEngine(
+        target: target,
+        store: ref.read(syncIndexStoreProvider),
+        account: account,
+      );
       // null: the other isolate is busy. Its list may predate a booking made here, so wait
       // for it and then write ours.
       final result = await _locked(
         () => engine.sync(
           calendarId: settings.calendarId!,
           booked: {
-            for (final l in booked) l.id: eventForLesson(l, venue: venue, reminder: reminder),
+            for (final l in booked)
+              l.id: eventForLesson(l, account: account, venue: venue, reminder: reminder),
           },
           windowStart: DateTime(now.year, now.month, now.day).toUtc(),
         ),
@@ -254,7 +271,11 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
     try {
       final target = await ref.read(syncTargetFactoryProvider)(kind);
       if (target == null) return false;
-      final engine = SyncEngine(target: target, store: ref.read(syncIndexStoreProvider));
+      final engine = SyncEngine(
+        target: target,
+        store: ref.read(syncIndexStoreProvider),
+        account: _account(ref),
+      );
       final result = await _locked(() => engine.removeAll(calendarId));
       return result != null && result.ok;
     } on Exception catch (e) {
@@ -266,7 +287,8 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   /// Tries the calendars that could not be emptied when the sync moved away from them.
   /// One whose remaining lessons are all in the past is let go: those events stay anyway.
   Future<void> _cleanLeftovers() async {
-    final leftovers = (await ref.read(settingsServiceProvider).getSync()).leftovers;
+    final account = _account(ref);
+    final leftovers = (await ref.read(settingsServiceProvider).getSync(account)).leftovers;
     if (leftovers.isEmpty) return;
     final store = ref.read(syncIndexStoreProvider);
     final nowUtc = clock.now().toUtc();
@@ -278,9 +300,9 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
         continue;
       }
       final (kind, calendarId) = parsed;
-      final index = await store.load(calendarId);
+      final index = await store.load(indexScope(account, calendarId));
       if (index.values.every((e) => e.startUtc.isBefore(nowUtc))) {
-        await store.save(calendarId, {});
+        await store.save(indexScope(account, calendarId), {});
         done.add(scope);
       } else if (await _removeAll(kind, calendarId)) {
         done.add(scope);
@@ -330,7 +352,7 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   }
 
   Future<void> saveCalDav(CalDavCredentials credentials) =>
-      ref.read(credentialStoreProvider).writeCalDav(credentials);
+      ref.read(credentialStoreProvider).writeCalDav(_account(ref), credentials);
 }
 
 final syncProvider = AsyncNotifierProvider<SyncNotifier, SyncSettings>(SyncNotifier.new);

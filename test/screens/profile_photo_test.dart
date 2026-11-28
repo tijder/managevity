@@ -31,7 +31,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          apiProvider.overrideWithValue(api),
+          apiFactoryProvider.overrideWithValue((_) => api),
           credentialStoreProvider.overrideWithValue(FakeCredentialStore(session: api.session)),
           settingsServiceProvider.overrideWithValue(FakeSettingsService()),
           cacheServiceProvider.overrideWithValue(FakeCacheService()),

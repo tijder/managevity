@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import 'package:managevity/models/account.dart';
 import 'package:managevity/models/customer.dart';
 import 'package:managevity/models/guest_pass.dart';
 import 'package:managevity/models/gym_extras.dart';
@@ -394,50 +395,100 @@ class FakeSportivityApi extends SportivityApi {
   }
 }
 
+/// Keeps everything per account, like the real one. [session], [login] and [calDav] are
+/// those of the first account, which is the only one in most tests.
 class FakeCredentialStore implements CredentialStore {
-  FakeCredentialStore({this.session});
+  FakeCredentialStore({Session? session}) {
+    this.session = session;
+  }
 
-  Session? session;
-  SportivityCredentials? login;
-  CalDavCredentials? calDav;
+  final sessions = <String, Session>{};
+  final logins = <String, SportivityCredentials>{};
+  final calDavs = <String, CalDavCredentials>{};
+
+  static void _put<T>(Map<String, T> map, String account, T? value) =>
+      value == null ? map.remove(account) : map[account] = value;
+
+  Session? get session => sessions[Account.firstId];
+  set session(Session? value) => _put(sessions, Account.firstId, value);
+  SportivityCredentials? get login => logins[Account.firstId];
+  set login(SportivityCredentials? value) => _put(logins, Account.firstId, value);
+  CalDavCredentials? get calDav => calDavs[Account.firstId];
+  set calDav(CalDavCredentials? value) => _put(calDavs, Account.firstId, value);
 
   @override
-  Future<SportivityCredentials?> readLogin() async => login;
+  Future<SportivityCredentials?> readLogin(String account) async => logins[account];
   @override
-  Future<void> writeLogin(SportivityCredentials credentials) async => login = credentials;
+  Future<void> writeLogin(String account, SportivityCredentials credentials) async =>
+      logins[account] = credentials;
   @override
-  Future<Session?> readSession() async => session;
+  Future<Session?> readSession(String account) async => sessions[account];
   @override
-  Future<void> writeSession(Session session) async => this.session = session;
+  Future<void> writeSession(String account, Session session) async => sessions[account] = session;
   @override
-  Future<CalDavCredentials?> readCalDav() async => calDav;
+  Future<void> clearSession(String account) async => sessions.remove(account);
   @override
-  Future<void> writeCalDav(CalDavCredentials credentials) async => calDav = credentials;
+  Future<CalDavCredentials?> readCalDav(String account) async => calDavs[account];
   @override
-  Future<void> clearCalDav() async => calDav = null;
+  Future<void> writeCalDav(String account, CalDavCredentials credentials) async =>
+      calDavs[account] = credentials;
   @override
-  Future<void> clearLogin() async {
-    login = null;
-    session = null;
+  Future<void> clearCalDav(String account) async => calDavs.remove(account);
+  @override
+  Future<void> clearLogin(String account) async {
+    logins.remove(account);
+    sessions.remove(account);
   }
 }
 
+/// One account by default, at location "Downtown" (or without one: `location: null`).
+/// Whether it is signed in follows from the session in the [FakeCredentialStore]. [sync]
+/// is that first account's.
 class FakeSettingsService extends SettingsService {
-  FakeSettingsService({this.location = (7, 'Downtown')});
+  FakeSettingsService({(int, String)? location = (7, 'Downtown'), List<Account>? accounts})
+    : accounts =
+          accounts ??
+          [
+            Account(
+              id: Account.firstId,
+              location: location == null ? null : Location(id: location.$1, name: location.$2),
+            ),
+          ];
 
-  (int, String)? location;
-  SyncSettings sync = const SyncSettings();
+  List<Account> accounts;
+  String? selected;
+  final syncs = <String, SyncSettings>{};
+  final retired = <String, String>{};
+
+  Location? get location => accounts.where((a) => a.id == Account.firstId).firstOrNull?.location;
+  SyncSettings get sync => syncs[Account.firstId] ?? const SyncSettings();
+  set sync(SyncSettings value) => syncs[Account.firstId] = value;
 
   @override
-  Future<(int, String)?> getLocation() async => location;
+  Future<int> getSchema() async => SettingsService.currentSchema;
   @override
-  Future<void> setLocation(int id, String name) async => location = (id, name);
+  Future<List<Account>> getAccounts() async => accounts;
   @override
-  Future<void> clearLocation() async => location = null;
+  Future<void> setAccounts(List<Account> accounts) async => this.accounts = accounts;
   @override
-  Future<SyncSettings> getSync() async => sync;
+  Future<String?> getSelected() async => selected;
   @override
-  Future<void> setSync(SyncSettings settings) async => sync = settings;
+  Future<void> setSelected(String? account) async => selected = account;
+
+  late int _counter = accounts.length;
+
+  @override
+  Future<String> accountIdFor(String user) async => retired.remove(user) ?? 'a${++_counter}';
+  @override
+  Future<void> retireAccount(String account, String user) async {
+    if (user.isNotEmpty) retired[user] = account;
+    syncs[account] = SyncSettings(leftovers: (syncs[account] ?? const SyncSettings()).leftovers);
+  }
+
+  @override
+  Future<SyncSettings> getSync(String account) async => syncs[account] ?? const SyncSettings();
+  @override
+  Future<void> setSync(String account, SyncSettings settings) async => syncs[account] = settings;
 }
 
 class FakeCacheService extends CacheService {
@@ -461,6 +512,12 @@ class FakeCacheService extends CacheService {
   Future<void> clear() async {
     _store.clear();
     detailsByKey.clear();
+  }
+
+  @override
+  Future<void> clearAccount(String account) async {
+    _store.removeWhere((key, _) => key.startsWith('$account/'));
+    detailsByKey.removeWhere((key, _) => key.startsWith('$account/'));
   }
 }
 

@@ -73,7 +73,7 @@ void main() {
       // As in main.dart: no automatic retries, so a failure is a failure.
       retry: (_, _) => null,
       overrides: [
-        apiProvider.overrideWithValue(api),
+        apiFactoryProvider.overrideWithValue((_) => api),
         credentialStoreProvider.overrideWithValue(FakeCredentialStore(session: api.session)),
         settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
         cacheServiceProvider.overrideWithValue(sharedCache),

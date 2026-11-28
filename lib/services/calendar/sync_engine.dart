@@ -1,3 +1,4 @@
+import '../../models/account.dart';
 import 'calendar_sync_target.dart';
 
 /// What the engine remembers about a single written lesson.
@@ -82,18 +83,37 @@ class SyncResult {
   bool get ok => errors.isEmpty;
 }
 
-String lessonUid(int lessonId) => 'lesson-$lessonId@managevity.g4d.nl';
+/// The UID of the event for a lesson of [account]. Two accounts can book the same lesson
+/// and write to the same calendar, so the account is part of it — except for the first
+/// account, which keeps the UID from before there were accounts: its events are already
+/// out there under that name.
+String lessonUid(int lessonId, [String account = Account.firstId]) => account == Account.firstId
+    ? 'lesson-$lessonId@managevity.g4d.nl'
+    : 'lesson-$lessonId-$account@managevity.g4d.nl';
+
+const indexScopeSeparator = '|';
+
+/// Where the index of what [account] wrote to [calendarId] is kept. Per account: the engine
+/// removes whatever is in its index and no longer booked, and one member's bookings say
+/// nothing about another's events in the same calendar.
+String indexScope(String account, String calendarId) => '$account$indexScopeSeparator$calendarId';
 
 /// One-way sync: the booked lessons are the source of truth, the calendar follows.
 ///
 /// The engine only ever touches events that are in its own index. Whatever someone puts in
 /// the same calendar themselves stays put — even if it happens to look like a lesson.
 class SyncEngine {
-  SyncEngine({required this.target, required this.store, DateTime Function()? clock})
+  SyncEngine({required this.target, required this.store, this.account, DateTime Function()? clock})
     : _now = clock ?? DateTime.now;
 
   final CalendarSyncTarget target;
   final SyncIndexStore store;
+
+  /// Whose lessons these are; the index is kept per account (see [indexScope]).
+  final String? account;
+
+  String _scope(String calendarId) =>
+      account == null ? calendarId : indexScope(account!, calendarId);
   final DateTime Function() _now;
 
   /// Index entries of lessons that are this far in the past are forgotten (the event stays).
@@ -107,7 +127,7 @@ class SyncEngine {
     required Map<int, CalendarEvent> booked,
     required DateTime windowStart,
   }) async {
-    final index = await store.load(calendarId);
+    final index = await store.load(_scope(calendarId));
     var created = 0, updated = 0, deleted = 0, unchanged = 0;
     final errors = <SyncFailure>[];
 
@@ -130,7 +150,7 @@ class SyncEngine {
         // Saved after every write, not only at the end: the operating system may stop the
         // background task halfway, and an event the index does not know of would be created
         // a second time in the device calendar (which has no fixed name to overwrite).
-        await store.save(calendarId, index);
+        await store.save(_scope(calendarId), index);
       } on Exception catch (e) {
         errors.add(SyncFailure(error: e, lessonTitle: event.title));
       }
@@ -148,13 +168,13 @@ class SyncEngine {
         await target.delete(calendarId, entry.written);
         index.remove(entry.lessonId);
         deleted++;
-        await store.save(calendarId, index);
+        await store.save(_scope(calendarId), index);
       } on Exception catch (e) {
         errors.add(SyncFailure(error: e));
       }
     }
 
-    await store.save(calendarId, index);
+    await store.save(_scope(calendarId), index);
     return SyncResult(
       created: created,
       updated: updated,
@@ -167,7 +187,7 @@ class SyncEngine {
   /// Removes everything the engine ever wrote to [calendarId]; for when the user picks a
   /// different target or turns the sync off.
   Future<SyncResult> removeAll(String calendarId) async {
-    final index = await store.load(calendarId);
+    final index = await store.load(_scope(calendarId));
     var deleted = 0;
     final errors = <SyncFailure>[];
     for (final entry in index.values.toList()) {
@@ -175,12 +195,12 @@ class SyncEngine {
         await target.delete(calendarId, entry.written);
         index.remove(entry.lessonId);
         deleted++;
-        await store.save(calendarId, index);
+        await store.save(_scope(calendarId), index);
       } on Exception catch (e) {
         errors.add(SyncFailure(error: e));
       }
     }
-    await store.save(calendarId, index);
+    await store.save(_scope(calendarId), index);
     return SyncResult(deleted: deleted, errors: errors);
   }
 }

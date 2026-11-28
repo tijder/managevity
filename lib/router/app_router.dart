@@ -116,18 +116,26 @@ class SessionGuard extends AutoRouteGuard {
 /// location yet (keeping the requested URL for later), otherwise to the URL that was asked
 /// for, or the timetable. Shared by the login screen, the location screen and the demo button.
 Future<void> continueAfterSession(StackRouter router, WidgetRef ref) async {
-  if (ref.read(sessionProvider).value?.ready != true) {
+  final pending = ref.read(sessionProvider).value?.pending;
+  if (pending != null) {
     // One location means there is nothing to choose: skip the screen. (Most members, and
     // the demo.) Any trouble fetching them, and the location screen shows it with a retry.
     try {
-      final locations = await ref.read(locationsProvider.future);
+      final locations = await ref.read(locationsProvider(pending.id).future);
       if (locations.length == 1) {
-        await ref.read(sessionProvider.notifier).chooseLocation(locations.single);
+        await ref
+            .read(sessionProvider.notifier)
+            .chooseLocation(locations.single, account: pending.id);
       }
     } catch (_) {}
   }
-  if (ref.read(sessionProvider).value?.ready != true) {
-    await router.replaceAll([const LocationRoute()]);
+  final session = ref.read(sessionProvider).value;
+  if (session?.pending != null || session?.ready != true) {
+    // An account added next to one that is in use keeps the main screen underneath.
+    await router.replaceAll([
+      if (session?.ready ?? false) const MainRoute(),
+      const LocationRoute(),
+    ]);
     return;
   }
   final path = ref.read(pendingPathProvider.notifier).take();

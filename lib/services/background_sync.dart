@@ -5,6 +5,8 @@ import 'package:workmanager/workmanager.dart';
 import '../providers/lessons_provider.dart';
 import '../providers/session_provider.dart';
 import '../providers/sync_provider.dart';
+import '../providers/services.dart';
+import 'settings_service.dart';
 import 'storage.dart';
 
 const _taskName = 'managevity.sync';
@@ -29,6 +31,12 @@ void backgroundSyncDispatcher() {
     await initStorage();
     final container = ProviderContainer(retry: (_, _) => null);
     try {
+      // Storage from before there were accounts is moved by the app, when it is next
+      // opened; until then there is nothing here to read.
+      if (await container.read(settingsServiceProvider).getSchema() <
+          SettingsService.currentSchema) {
+        return true;
+      }
       final settings = await container.read(syncProvider.future);
       if (!settings.enabled) return true;
       final session = await container.read(sessionProvider.future);

@@ -133,7 +133,7 @@ void main() {
     api.session = credentials.session;
     final container = ProviderContainer(
       overrides: [
-        apiProvider.overrideWithValue(api),
+        apiFactoryProvider.overrideWithValue((_) => api),
         credentialStoreProvider.overrideWithValue(credentials),
         settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
         cacheServiceProvider.overrideWithValue(cache ?? FakeCacheService()),
@@ -574,7 +574,7 @@ void main() {
     final container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
-        apiProvider.overrideWithValue(api),
+        apiFactoryProvider.overrideWithValue((_) => api),
         credentialStoreProvider.overrideWithValue(credentials),
         settingsServiceProvider.overrideWithValue(settings),
         cacheServiceProvider.overrideWithValue(FakeCacheService()),

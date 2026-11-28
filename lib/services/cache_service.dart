@@ -49,6 +49,29 @@ class CacheService {
       ]);
 
   Future<void> clear() async => (await _openBox()).clear();
+
+  /// The key under which [account] keeps [key]: what one member booked is not another's.
+  /// (The schedule of a location is the same for everyone there and is kept unscoped.)
+  static String scoped(String account, String key) => '$account/$key';
+
+  /// Forgets everything kept for [account]; other accounts and the schedules stay.
+  Future<void> clearAccount(String account) async {
+    final box = await _openBox();
+    await box.deleteAll([
+      for (final key in await box.keys)
+        if (key is String && key.startsWith('$account/')) key,
+    ]);
+  }
+
+  /// Hands what was stored before there were accounts to [account].
+  Future<void> adoptLegacy(String account) async {
+    final box = await _openBox();
+    for (final key in await box.keys) {
+      if (key is! String || key.contains('/') || key.startsWith('schedule:')) continue;
+      await box.put(scoped(account, key), await box.get(key));
+      await box.delete(key);
+    }
+  }
 }
 
 class HiveSyncIndexStore implements SyncIndexStore {
@@ -69,4 +92,14 @@ class HiveSyncIndexStore implements SyncIndexStore {
   @override
   Future<void> save(String scope, Map<int, SyncIndexEntry> entries) async =>
       (await _openBox()).put(scope, [for (final e in entries.values) e.toJson()]);
+
+  /// The index used to be kept per calendar; now per account and calendar ([indexScope]).
+  Future<void> adoptLegacy(String account) async {
+    final box = await _openBox();
+    for (final key in await box.keys) {
+      if (key is! String || key.contains(indexScopeSeparator)) continue;
+      await box.put(indexScope(account, key), await box.get(key));
+      await box.delete(key);
+    }
+  }
 }

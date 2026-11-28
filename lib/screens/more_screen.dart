@@ -165,7 +165,9 @@ class MoreScreen extends ConsumerWidget {
                 );
                 if (!sure) return;
                 await ref.read(sessionProvider.notifier).logout();
-                router.replaceAll([const LoginRoute()]);
+                // Someone else may still be signed in; their lessons stay on screen.
+                final others = ref.read(sessionProvider).value?.ready ?? false;
+                router.replaceAll([if (others) const MainRoute() else const LoginRoute()]);
               },
             ),
           ]),

@@ -50,7 +50,7 @@ void main() {
     final container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
-        apiProvider.overrideWithValue(api),
+        apiFactoryProvider.overrideWithValue((_) => api),
         credentialStoreProvider.overrideWithValue(store),
         settingsServiceProvider.overrideWithValue(
           FakeSettingsService(location: hasLocation ? (7, 'Downtown') : null),
