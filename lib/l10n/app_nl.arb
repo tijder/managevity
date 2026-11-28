@@ -287,5 +287,6 @@
   "lessonBookAll": "Boek voor iedereen",
   "lessonForAccount": "Voor {name}",
   "accountResult": "{name}: {result}",
-  "scheduleLocation": "Locatie"
+  "scheduleLocation": "Locatie",
+  "syncUseAccount": "Gebruik de agenda-login van {name}"
 }

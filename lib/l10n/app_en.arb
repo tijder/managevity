@@ -543,5 +543,7 @@
   "@lessonForAccount": {"placeholders": {"name": {"type": "String"}}},
   "accountResult": "{name}: {result}",
   "@accountResult": {"placeholders": {"name": {"type": "String"}, "result": {"type": "String"}}},
-  "scheduleLocation": "Location"
+  "scheduleLocation": "Location",
+  "syncUseAccount": "Use the calendar sign-in of {name}",
+  "@syncUseAccount": {"placeholders": {"name": {"type": "String"}}}
 }

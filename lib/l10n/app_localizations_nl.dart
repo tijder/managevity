@@ -996,4 +996,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get scheduleLocation => 'Locatie';
+
+  @override
+  String syncUseAccount(String name) {
+    return 'Gebruik de agenda-login van $name';
+  }
 }

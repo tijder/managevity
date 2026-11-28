@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 import '../utils/errors.dart';
+import '../models/account.dart';
 import '../models/sync_settings.dart';
 import '../providers/lessons_provider.dart';
 import '../providers/services.dart';
@@ -34,6 +35,9 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   /// Whose sync: the account that was selected when the page was opened.
   late final String _account = ref.read(accountIdProvider);
 
+  /// Another account's calendar sign-in, to take over with one tap.
+  (Account, CalDavCredentials)? _borrow;
+
   SyncTargetKind? _picking;
   List<CalendarInfo>? _calendars;
   bool _busy = false;
@@ -42,12 +46,29 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(credentialStoreProvider).readCalDav(_account).then((c) {
-      if (c == null || !mounted) return;
-      _url.text = c.baseUrl;
-      _username.text = c.username;
-      _password.text = c.password;
-    });
+    _loadCalDav();
+  }
+
+  void _fill(CalDavCredentials c) {
+    _url.text = c.baseUrl;
+    _username.text = c.username;
+    _password.text = c.password;
+  }
+
+  /// This account's own calendar sign-in; if it has none, another account's is offered: a
+  /// household usually shares one calendar server.
+  Future<void> _loadCalDav() async {
+    final store = ref.read(credentialStoreProvider);
+    final own = await store.readCalDav(_account);
+    if (!mounted) return;
+    if (own != null) return _fill(own);
+    for (final other in ref.read(sessionProvider).value?.accounts ?? const <Account>[]) {
+      if (other.id == _account) continue;
+      final theirs = await store.readCalDav(other.id);
+      if (theirs == null || !mounted) continue;
+      setState(() => _borrow = (other, theirs));
+      return;
+    }
   }
 
   @override
@@ -173,6 +194,18 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
               ),
               if (_picking == SyncTargetKind.calDav) ...[
                 const SizedBox(height: 8),
+                if (_borrow case (final other, final theirs))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() {
+                        _fill(theirs);
+                        _borrow = null;
+                      }),
+                      icon: const Icon(Icons.content_copy, size: 18),
+                      label: Text(l10n.syncUseAccount(accountLabel(l10n, other))),
+                    ),
+                  ),
                 if (!kIsWeb)
                   TextField(
                     controller: _url,

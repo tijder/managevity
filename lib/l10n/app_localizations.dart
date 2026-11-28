@@ -1820,6 +1820,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Location'**
   String get scheduleLocation;
+
+  /// No description provided for @syncUseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the calendar sign-in of {name}'**
+  String syncUseAccount(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -996,4 +996,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scheduleLocation => 'Location';
+
+  @override
+  String syncUseAccount(String name) {
+    return 'Use the calendar sign-in of $name';
+  }
 }

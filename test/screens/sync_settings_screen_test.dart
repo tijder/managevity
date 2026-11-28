@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:managevity/l10n/l10n.dart';
+import 'package:managevity/models/account.dart';
+import 'package:managevity/models/location.dart';
+import 'package:managevity/services/credential_store.dart';
 import 'package:managevity/models/session.dart';
 import 'package:managevity/models/sync_settings.dart';
 import 'package:managevity/providers/services.dart';
@@ -30,8 +33,10 @@ void main() {
 
   Future<(FakeSettingsService, FakeCredentialStore)> pump(
     WidgetTester tester,
-    CalendarSyncTarget target,
-  ) async {
+    CalendarSyncTarget target, {
+    FakeSettingsService? withSettings,
+    FakeCredentialStore? withStore,
+  }) async {
     tester.view.physicalSize = const Size(500, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -39,8 +44,8 @@ void main() {
     final api = FakeSportivityApi(
       lessons: [lessonFixture(id: 5, start: tomorrow, status: 'Booked')],
     )..session = const Session(token: 'fake');
-    final settings = FakeSettingsService();
-    final store = FakeCredentialStore(session: api.session);
+    final settings = withSettings ?? FakeSettingsService();
+    final store = withStore ?? FakeCredentialStore(session: api.session);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -91,6 +96,43 @@ void main() {
     // The booked lesson is in there right away.
     expect(target.events.values.single.uid, lessonUid(5));
     expect(find.text('Current calendar'), findsOneWidget);
+  });
+
+  testWidgets("a second account can take over the first one's calendar sign-in, and syncs "
+      'under its own name', (tester) async {
+    const downtown = Location(id: 7, name: 'Downtown');
+    final settings = FakeSettingsService(
+      accounts: const [
+        Account(id: 'a1', user: 'robin', name: 'Robin Example', location: downtown),
+        Account(id: 'a2', user: 'sam', name: 'Sam Example', location: downtown),
+      ],
+    )..selected = 'a2';
+    final store = FakeCredentialStore(session: const Session(token: 'fake'))
+      ..sessions['a2'] = const Session(token: 'fake')
+      ..calDav = const CalDavCredentials(
+        baseUrl: 'https://cloud.example.org',
+        username: 'family',
+        password: 'secret',
+      );
+    final target = FakeCalendarTarget();
+    await pump(tester, target, withSettings: settings, withStore: store);
+
+    await tester.tap(find.text('CalDAV (Nextcloud)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use the calendar sign-in of Robin Example'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'family'), findsOneWidget);
+
+    await tester.tap(find.text('Find calendars'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sport'));
+    await tester.pumpAndSettle();
+    // Stored as Sam's own, and Sam's settings; Robin's are as they were.
+    expect(store.calDavs['a2']?.username, 'family');
+    expect(settings.syncs['a2']?.calendarId, 'cal');
+    expect(settings.syncs['a1'], isNull);
+    final event = target.events.values.single;
+    expect((event.uid, event.title), (lessonUid(5, 'a2'), 'Yoga (Sam Example)'));
   });
 
   testWidgets('a rejected password gives a message in plain language', (tester) async {
