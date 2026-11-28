@@ -16,12 +16,20 @@ Widget testApp(
   FakeCredentialStore? credentials,
   FakeSettingsService? settings,
   List<Uri>? opened,
+
+  /// More than one account: the client of each, by account id ([api] is the first one's).
+  /// Give [settings] the matching accounts; each is signed in.
+  Map<String, FakeSportivityApi> apis = const {},
 }) {
   final store = credentials ?? FakeCredentialStore(session: const Session(token: 'fake'));
   api.session ??= store.session;
+  for (final MapEntry(key: id, value: other) in apis.entries) {
+    store.sessions[id] = const Session(token: 'fake');
+    other.session ??= store.sessions[id];
+  }
   return ProviderScope(
     overrides: [
-      apiFactoryProvider.overrideWithValue((_) => api),
+      apiFactoryProvider.overrideWithValue((id) => apis[id] ?? api),
       credentialStoreProvider.overrideWithValue(store),
       settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
       cacheServiceProvider.overrideWithValue(FakeCacheService()),

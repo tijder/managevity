@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import '../utils/errors.dart';
+import '../models/account.dart';
 import '../models/lesson.dart';
 import '../providers/lessons_provider.dart';
+import '../providers/session_provider.dart';
 import '../router/app_router.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/lesson_card.dart';
@@ -24,14 +27,19 @@ class MyLessonsScreen extends ConsumerStatefulWidget {
 class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
   bool _history = false;
 
+  List<Account> get _accounts => ref.read(sessionProvider).value?.active ?? const [];
+
+  /// Everyone's list again. One account failing does not stop the others; what went wrong
+  /// is said once.
   Future<void> _refresh() async {
     try {
-      if (_history) {
-        ref.invalidate(lessonHistoryProvider);
-        await ref.read(lessonHistoryProvider.future);
-      } else {
-        await ref.read(bookedLessonsProvider.notifier).refreshAndSync();
-      }
+      await Future.wait([
+        for (final account in _accounts)
+          if (_history)
+            ref.refresh(lessonHistoryProvider(account.id).future)
+          else
+            ref.read(bookedLessonsProvider(account.id).notifier).refreshAndSync(),
+      ]);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -43,9 +51,21 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final AsyncValue<List<Lesson>> lessons = _history
-        ? ref.watch(lessonHistoryProvider)
-        : ref.watch(bookedLessonsProvider);
+    final AsyncValue<List<SharedLesson>> lessons = _history
+        ? ref.watch(allHistoryProvider)
+        : ref.watch(allBookedLessonsProvider);
+    // An account whose list could not be fetched while another's could: say so, or its
+    // lessons would simply be missing.
+    final failures = _history
+        ? ref.watch(historyFailuresProvider)
+        : ref.watch(bookedFailuresProvider);
+    final session = ref.watch(sessionProvider).value;
+    final multiple = session?.multiple ?? false;
+    List<Account> owners(SharedLesson lesson) => [
+      if (multiple)
+        for (final a in session!.accounts)
+          if (lesson.bookings.containsKey(a.id)) a,
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -82,14 +102,31 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
               );
             },
           ),
+          for (final (account, error) in failures)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                l10n.accountResult(accountLabel(l10n, account), describeError(l10n, error)),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           Expanded(
             child: Refreshable(
               onRefresh: _refresh,
               child: AsyncView(
                 value: lessons,
-                placeholder: placeholderLessons,
-                onRetry: () =>
-                    ref.invalidate(_history ? lessonHistoryProvider : bookedLessonsProvider),
+                placeholder: [
+                  for (final l in placeholderLessons) SharedLesson(lesson: l, locationId: 0),
+                ],
+                onRetry: () {
+                  for (final account in _accounts) {
+                    ref.invalidate(
+                      _history
+                          ? lessonHistoryProvider(account.id)
+                          : bookedLessonsProvider(account.id),
+                    );
+                  }
+                },
                 builder: (all) {
                   // The booked list starts at midnight (the calendar sync wants the whole
                   // day), but this morning's lesson is not "upcoming" tonight: it is in the
@@ -98,7 +135,7 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
                       ? all
                       : [
                           for (final l in all)
-                            if (!l.isPast) l,
+                            if (!l.lesson.isPast) l,
                         ];
                   return lessons.isEmpty
                       ? EmptyView(_history ? l10n.myLessonsHistoryEmpty : l10n.myLessonsEmpty)
@@ -107,9 +144,10 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
                       : LazyCardGrid(
                           itemCount: lessons.length,
                           itemBuilder: (context, i) => _history
-                              ? _PastLessonCard(lesson: lessons[i])
+                              ? _PastLessonCard(lesson: lessons[i], owners: owners(lessons[i]))
                               : LessonCard(
-                                  lesson: lessons[i],
+                                  lesson: lessons[i].shown,
+                                  owners: owners(lessons[i]),
                                   showDate: true,
                                   onTap: () => openLesson(context, ref, lessons[i]),
                                 ),
@@ -127,16 +165,33 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
 /// A lesson from the history. The list itself only knows name and time; trainer and room
 /// are fetched once the card comes into view, and then appear by themselves.
 class _PastLessonCard extends ConsumerWidget {
-  const _PastLessonCard({required this.lesson});
+  const _PastLessonCard({required this.lesson, required this.owners});
 
-  final Lesson lesson;
+  final SharedLesson lesson;
+  final List<Account> owners;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final details = ref.watch(pastLessonProvider(lesson.id)).value;
+    // Fetched through whoever took part first: the lesson is the same for everyone in it.
+    // (Nobody at all in the placeholder that stands in while the list loads.)
+    final owner = lesson.bookings.keys.firstOrNull;
+    final details = owner == null
+        ? const AsyncData<Lesson?>(null)
+        : ref.watch(pastLessonProvider((owner, lesson.lesson.id)));
     // The times and the status remain those from the list; the details only fill in.
+    final listed = lesson.shown;
     final shown =
-        details?.copyWith(bookingStatus: lesson.bookingStatus).keepingGymTimeOf(lesson) ?? lesson;
-    return LessonCard(lesson: shown, showDate: true, onTap: () => openLesson(context, ref, shown));
+        details.value?.copyWith(bookingStatus: listed.bookingStatus).keepingGymTimeOf(listed) ??
+        listed;
+    return LessonCard(
+      lesson: shown,
+      owners: owners,
+      showDate: true,
+      onTap: () => openLesson(
+        context,
+        ref,
+        SharedLesson(lesson: shown, locationId: lesson.locationId, bookings: lesson.bookings),
+      ),
+    );
   }
 }

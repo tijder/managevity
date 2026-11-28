@@ -281,5 +281,11 @@
   "accountSwitch": "Wissel van account",
   "accountShownFor": "Je bekijkt {name}",
   "loginAddTitle": "Account toevoegen",
-  "loginAgainTitle": "Opnieuw inloggen"
+  "loginAgainTitle": "Opnieuw inloggen",
+  "lessonWhoTitle": "Wie gaat er",
+  "lessonNotBooked": "Niet geboekt",
+  "lessonBookAll": "Boek voor iedereen",
+  "lessonForAccount": "Voor {name}",
+  "accountResult": "{name}: {result}",
+  "scheduleLocation": "Locatie"
 }

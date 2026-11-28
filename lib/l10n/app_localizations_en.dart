@@ -974,4 +974,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginAgainTitle => 'Sign in again';
+
+  @override
+  String get lessonWhoTitle => 'Who is going';
+
+  @override
+  String get lessonNotBooked => 'Not booked';
+
+  @override
+  String get lessonBookAll => 'Book for everyone';
+
+  @override
+  String lessonForAccount(String name) {
+    return 'For $name';
+  }
+
+  @override
+  String accountResult(String name, String result) {
+    return '$name: $result';
+  }
+
+  @override
+  String get scheduleLocation => 'Location';
 }

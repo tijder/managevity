@@ -19,6 +19,7 @@ import '../utils/address.dart';
 import '../utils/errors.dart';
 import '../utils/html_text.dart';
 import 'services.dart';
+import 'lessons_provider.dart';
 import 'session_provider.dart';
 
 /// The device calendar only exists on Android; elsewhere CalDAV is what remains.
@@ -33,9 +34,9 @@ class Venue {
   final (double, double)? geo;
 }
 
-final venueProvider = FutureProvider<Venue>((ref) async {
-  final api = ref.watch(apiProvider);
-  final locationId = ref.watch(locationIdProvider);
+final venueProvider = FutureProvider.family<Venue, String>((ref, account) async {
+  final api = ref.watch(accountApiProvider(account));
+  final locationId = ref.watch(accountLocationProvider(account));
   final results = await Future.wait<Object?>([
     api.contactInformationHtml(locationId).then<Object?>((v) => v).catchError((_) => null),
     api.userContent(locationId: locationId).then<Object?>((v) => v).catchError((_) => null),
@@ -62,6 +63,9 @@ AppLocalizations _eventL10n() {
 CalendarEvent eventForLesson(
   Lesson lesson, {
   String account = Account.firstId,
+
+  /// Whose lesson, when several accounts may write to one calendar: goes into the title.
+  String? owner,
   Venue venue = const Venue(),
   Duration? reminder,
   AppLocalizations? l10n,
@@ -70,7 +74,7 @@ CalendarEvent eventForLesson(
   final info = lesson.additionalInformation;
   return CalendarEvent(
     uid: lessonUid(lesson.id, account),
-    title: lesson.description,
+    title: owner == null ? lesson.description : '${lesson.description} ($owner)',
     startUtc: lesson.startUtc,
     endUtc: lesson.endUtc,
     // Room, name and address: that way a maps app finds the way and you see where to be.
@@ -96,31 +100,36 @@ typedef SyncLock = Future<T?> Function<T>(Future<T> Function() action);
 
 final syncLockProvider = Provider<SyncLock>((ref) => withSyncLock);
 
-/// Builds the target for [kind]; null if that is impossible (no CalDAV credentials, not
-/// Android).
-typedef SyncTargetFactory = Future<CalendarSyncTarget?> Function(SyncTargetKind kind);
-
-/// Whose calendar sync this is: the selected account's. Each account has its own settings,
-/// calendar password and index.
-String _account(Ref ref) => ref.read(accountIdProvider);
+/// Builds the target for [kind] with the calendar credentials of [account]; null if that is
+/// impossible (no CalDAV credentials, not Android).
+typedef SyncTargetFactory = Future<CalendarSyncTarget?> Function(
+  SyncTargetKind kind,
+  String account,
+);
 
 final syncTargetFactoryProvider = Provider<SyncTargetFactory>((ref) {
   final store = ref.watch(credentialStoreProvider);
-  return (kind) async {
+  return (kind, account) async {
     switch (kind) {
       case SyncTargetKind.off:
         return null;
       case SyncTargetKind.deviceCalendar:
         return deviceCalendarSupported ? DeviceCalendarTarget() : null;
       case SyncTargetKind.calDav:
-        final c = await store.readCalDav(_account(ref));
+        final c = await store.readCalDav(account);
         if (c == null) return null;
         return CalDavTarget(baseUrl: c.baseUrl, username: c.username, password: c.password);
     }
   };
 });
 
+/// The calendar sync of one account: its own settings, calendar password and index. Only
+/// one sync writes at a time, whichever account's it is ([syncLockProvider]).
 class SyncNotifier extends AsyncNotifier<SyncSettings> {
+  SyncNotifier(this.account);
+
+  final String account;
+
   /// The sync loop in progress, if any; see [run].
   Future<SyncResult?>? _loop;
 
@@ -133,11 +142,7 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   static const _lockRetries = 6;
 
   @override
-  Future<SyncSettings> build() async {
-    final account = ref.watch(selectedAccountIdProvider);
-    final settings = ref.watch(settingsServiceProvider);
-    return account == null ? const SyncSettings() : settings.getSync(account);
-  }
+  Future<SyncSettings> build() => ref.watch(settingsServiceProvider).getSync(account);
 
   /// Completes when no sync is running (any more).
   Future<void> get idle async {
@@ -151,7 +156,6 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   /// task (another isolate) may have written a status.
   Future<void> _update(SyncSettings Function(SyncSettings) change) async {
     final service = ref.read(settingsServiceProvider);
-    final account = _account(ref);
     final settings = change(await service.getSync(account));
     await service.setSync(account, settings);
     if (ref.mounted) state = AsyncData(settings);
@@ -203,11 +207,11 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   Future<SyncResult?> _runOnce(List<Lesson> booked) async {
     // The demo's lessons are made up: they must never end up in a real calendar, nor
     // remove the real lessons that are in it.
-    if (ref.read(apiProvider).isDemo) return null;
+    if (ref.read(accountApiProvider(account)).isDemo) return null;
     final settings = await future;
     if (settings.scope == null) return null;
     try {
-      final target = await ref.read(syncTargetFactoryProvider)(settings.kind);
+      final target = await ref.read(syncTargetFactoryProvider)(settings.kind, account);
       if (target == null) {
         await _record(
           settings,
@@ -222,11 +226,13 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
       }
       final now = clock.now();
       // Without an address or coordinates the event is barer, but the sync carries on.
-      final venue = await ref.read(venueProvider.future).catchError((_) => const Venue());
+      final venue = await ref.read(venueProvider(account).future).catchError((_) => const Venue());
+      // With several accounts the events say whose they are; with one there is no need.
+      final session = ref.read(sessionProvider).value;
+      final owner = (session?.multiple ?? false) ? session?.account(account)?.label : null;
       final reminder = settings.reminderMinutes == null
           ? null
           : Duration(minutes: settings.reminderMinutes!);
-      final account = _account(ref);
       final engine = SyncEngine(
         target: target,
         store: ref.read(syncIndexStoreProvider),
@@ -239,7 +245,13 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
           calendarId: settings.calendarId!,
           booked: {
             for (final l in booked)
-              l.id: eventForLesson(l, account: account, venue: venue, reminder: reminder),
+              l.id: eventForLesson(
+                l,
+                account: account,
+                owner: owner,
+                venue: venue,
+                reminder: reminder,
+              ),
           },
           windowStart: DateTime(now.year, now.month, now.day).toUtc(),
         ),
@@ -269,12 +281,12 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   /// still there: no target any more, no connection, or the lock was not ours to have.
   Future<bool> _removeAll(SyncTargetKind kind, String calendarId) async {
     try {
-      final target = await ref.read(syncTargetFactoryProvider)(kind);
+      final target = await ref.read(syncTargetFactoryProvider)(kind, account);
       if (target == null) return false;
       final engine = SyncEngine(
         target: target,
         store: ref.read(syncIndexStoreProvider),
-        account: _account(ref),
+        account: account,
       );
       final result = await _locked(() => engine.removeAll(calendarId));
       return result != null && result.ok;
@@ -287,7 +299,6 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
   /// Tries the calendars that could not be emptied when the sync moved away from them.
   /// One whose remaining lessons are all in the past is let go: those events stay anyway.
   Future<void> _cleanLeftovers() async {
-    final account = _account(ref);
     final leftovers = (await ref.read(settingsServiceProvider).getSync(account)).leftovers;
     if (leftovers.isEmpty) return;
     final store = ref.read(syncIndexStoreProvider);
@@ -346,13 +357,15 @@ class SyncNotifier extends AsyncNotifier<SyncSettings> {
       _update((s) => s.copyWith(reminderMinutes: minutes, clearReminder: minutes == null));
 
   Future<List<CalendarInfo>> listCalendars(SyncTargetKind kind) async {
-    final target = await ref.read(syncTargetFactoryProvider)(kind);
+    final target = await ref.read(syncTargetFactoryProvider)(kind, account);
     if (target == null) throw const CalendarSyncException(AppError.calendarUnavailable);
     return target.listCalendars();
   }
 
   Future<void> saveCalDav(CalDavCredentials credentials) =>
-      ref.read(credentialStoreProvider).writeCalDav(_account(ref), credentials);
+      ref.read(credentialStoreProvider).writeCalDav(account, credentials);
 }
 
-final syncProvider = AsyncNotifierProvider<SyncNotifier, SyncSettings>(SyncNotifier.new);
+final syncProvider = AsyncNotifierProvider.family<SyncNotifier, SyncSettings, String>(
+  SyncNotifier.new,
+);

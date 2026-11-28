@@ -535,5 +535,13 @@
   "accountShownFor": "Showing {name}",
   "@accountShownFor": {"placeholders": {"name": {"type": "String"}}},
   "loginAddTitle": "Add account",
-  "loginAgainTitle": "Sign in again"
+  "loginAgainTitle": "Sign in again",
+  "lessonWhoTitle": "Who is going",
+  "lessonNotBooked": "Not booked",
+  "lessonBookAll": "Book for everyone",
+  "lessonForAccount": "For {name}",
+  "@lessonForAccount": {"placeholders": {"name": {"type": "String"}}},
+  "accountResult": "{name}: {result}",
+  "@accountResult": {"placeholders": {"name": {"type": "String"}, "result": {"type": "String"}}},
+  "scheduleLocation": "Location"
 }

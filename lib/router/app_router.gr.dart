@@ -160,11 +160,17 @@ class LessonDetailRoute extends PageRouteInfo<LessonDetailRouteArgs> {
   LessonDetailRoute({
     Key? key,
     required int lessonId,
+    int? location,
     List<PageRouteInfo>? children,
   }) : super(
          LessonDetailRoute.name,
-         args: LessonDetailRouteArgs(key: key, lessonId: lessonId),
+         args: LessonDetailRouteArgs(
+           key: key,
+           lessonId: lessonId,
+           location: location,
+         ),
          rawPathParams: {'id': lessonId},
+         rawQueryParams: {'location': location},
          initialChildren: children,
        );
 
@@ -174,35 +180,51 @@ class LessonDetailRoute extends PageRouteInfo<LessonDetailRouteArgs> {
     name,
     builder: (data) {
       final pathParams = data.inheritedPathParams;
+      final queryParams = data.queryParams;
       final args = data.argsAs<LessonDetailRouteArgs>(
-        orElse: () => LessonDetailRouteArgs(lessonId: pathParams.getInt('id')),
+        orElse: () => LessonDetailRouteArgs(
+          lessonId: pathParams.getInt('id'),
+          location: queryParams.optInt('location'),
+        ),
       );
-      return LessonDetailScreen(key: args.key, lessonId: args.lessonId);
+      return LessonDetailScreen(
+        key: args.key,
+        lessonId: args.lessonId,
+        location: args.location,
+      );
     },
   );
 }
 
 class LessonDetailRouteArgs {
-  const LessonDetailRouteArgs({this.key, required this.lessonId});
+  const LessonDetailRouteArgs({
+    this.key,
+    required this.lessonId,
+    this.location,
+  });
 
   final Key? key;
 
   final int lessonId;
 
+  final int? location;
+
   @override
   String toString() {
-    return 'LessonDetailRouteArgs{key: $key, lessonId: $lessonId}';
+    return 'LessonDetailRouteArgs{key: $key, lessonId: $lessonId, location: $location}';
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! LessonDetailRouteArgs) return false;
-    return key == other.key && lessonId == other.lessonId;
+    return key == other.key &&
+        lessonId == other.lessonId &&
+        location == other.location;
   }
 
   @override
-  int get hashCode => key.hashCode ^ lessonId.hashCode;
+  int get hashCode => key.hashCode ^ lessonId.hashCode ^ location.hashCode;
 }
 
 /// generated route for

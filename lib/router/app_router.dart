@@ -146,7 +146,12 @@ Future<void> continueAfterSession(StackRouter router, WidgetRef ref) async {
 
 /// Opens the page of [lesson] and hands over what the list already knows about it, so the
 /// page can draw at once (and has something to show without a connection).
-void openLesson(BuildContext context, WidgetRef ref, Lesson lesson) {
+void openLesson(BuildContext context, WidgetRef ref, SharedLesson lesson) {
   ref.read(lessonPreviewsProvider).remember(lesson);
-  context.router.push(LessonDetailRoute(lessonId: lesson.id));
+  // The URL stays just the id unless that is not enough: lesson numbers are a gym's own,
+  // so with accounts at different locations the location has to be in it.
+  final ambiguous = ref.read(locationsInUseProvider).length > 1;
+  context.router.push(
+    LessonDetailRoute(lessonId: lesson.lesson.id, location: ambiguous ? lesson.locationId : null),
+  );
 }

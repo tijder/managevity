@@ -138,7 +138,7 @@ void main() {
         settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
         cacheServiceProvider.overrideWithValue(cache ?? FakeCacheService()),
         syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-        syncTargetFactoryProvider.overrideWithValue((_) async => target),
+        syncTargetFactoryProvider.overrideWithValue((_, _) async => target),
         syncLockProvider.overrideWithValue(lock),
       ],
     );
@@ -182,10 +182,10 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.future);
+    await container.read(bookedLessonsProvider('a1').future);
 
-    final booked = container.read(bookedLessonsProvider.notifier);
-    final sync = container.read(syncProvider.notifier);
+    final booked = container.read(bookedLessonsProvider('a1').notifier);
+    final sync = container.read(syncProvider('a1').notifier);
     await booked.book(api.lessons.single);
     expect(api.joined, [(5, false)]);
     // The answer does not wait for the calendar; the sync follows on its own.
@@ -228,7 +228,7 @@ void main() {
         );
       final container = build(api, settings: settings, target: target);
       await container.read(sessionProvider.future);
-      await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+      await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
 
       final event = target.events.values.single;
       expect(event.title, 'Judo seniors');
@@ -254,7 +254,7 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(target.events.values.single.title, 'Yoga');
     expect(settings.sync.lastError, isNull);
   });
@@ -270,7 +270,7 @@ void main() {
     );
     final container = build(api);
     await container.read(sessionProvider.future);
-    final history = await container.read(lessonHistoryProvider.future);
+    final history = await container.read(lessonHistoryProvider('a1').future);
     expect(history.map((l) => l.id), [2, 1]);
   });
 
@@ -285,14 +285,14 @@ void main() {
     await container.read(sessionProvider.future);
 
     // The first day does not wait for the week: one call for one day.
-    final first = await container.read(scheduleProvider(monday).future);
+    final first = await container.read(scheduleProvider((7, monday)).future);
     expect(first.single.id, 1);
     expect(api.scheduleCalls.first, (monday, addDays(monday, 1)));
 
     // After that the week is in and the other days cost nothing more.
-    await container.read(scheduleWeekProvider(monday).future);
+    await container.read(scheduleWeekProvider((7, monday)).future);
     for (var d = 1; d < 7; d++) {
-      final lessons = await container.read(scheduleProvider(addDays(monday, d)).future);
+      final lessons = await container.read(scheduleProvider((7, addDays(monday, d))).future);
       expect(lessons.single.id, d + 1);
     }
     expect(api.scheduleCalls, [(monday, addDays(monday, 1)), (monday, addDays(monday, 7))]);
@@ -313,8 +313,8 @@ void main() {
       await container.read(sessionProvider.future);
       // With the (truncated) week already in, Wednesday looks empty and is therefore asked
       // for separately.
-      await container.read(scheduleWeekProvider(monday).future);
-      expect((await container.read(scheduleProvider(wednesday).future)).single.id, 3);
+      await container.read(scheduleWeekProvider((7, monday)).future);
+      expect((await container.read(scheduleProvider((7, wednesday)).future)).single.id, 3);
       expect(api.scheduleCalls, hasLength(2));
     },
   );
@@ -327,13 +327,13 @@ void main() {
     final container = build(api);
     await container.read(sessionProvider.future);
     // The schedule screen keeps listening while the lesson is open on top of it.
-    final screen = container.listen(scheduleProvider(day), (_, _) {});
-    await container.read(scheduleProvider(day).future);
-    await container.read(scheduleWeekProvider(weekOf(day)).future);
+    final screen = container.listen(scheduleProvider((7, day)), (_, _) {});
+    await container.read(scheduleProvider((7, day)).future);
+    await container.read(scheduleWeekProvider((7, weekOf(day))).future);
     expect(screen.read().value!.single.bookingStatus.isBooked, isFalse);
 
-    await container.read(bookedLessonsProvider.notifier).book(api.lessons.single);
-    final after = await container.read(scheduleProvider(day).future);
+    await container.read(bookedLessonsProvider('a1').notifier).book(api.lessons.single);
+    final after = await container.read(scheduleProvider((7, day)).future);
     expect(after.single.bookingStatus.isBooked, isTrue);
     expect(screen.read().value!.single.bookingStatus.isBooked, isTrue);
   });
@@ -345,16 +345,16 @@ void main() {
     );
     final container = build(api);
     await container.read(sessionProvider.future);
-    final screen = container.listen(scheduleProvider(day), (_, _) {});
-    await container.read(scheduleProvider(day).future);
-    await container.read(scheduleWeekProvider(weekOf(day)).future);
+    final screen = container.listen(scheduleProvider((7, day)), (_, _) {});
+    await container.read(scheduleProvider((7, day)).future);
+    await container.read(scheduleWeekProvider((7, weekOf(day))).future);
     final before = api.scheduleCalls.length;
 
     // What refreshSchedule does, after the server has changed its mind.
     api.lessons = [lessonFixture(id: 2, start: addDays(day, 0, hour: 19))];
-    container.invalidate(scheduleWeekProvider(weekOf(day)));
-    container.invalidate(scheduleProvider(day));
-    expect((await container.read(scheduleProvider(day).future)).single.id, 2);
+    container.invalidate(scheduleWeekProvider((7, weekOf(day))));
+    container.invalidate(scheduleProvider((7, day)));
+    expect((await container.read(scheduleProvider((7, day)).future)).single.id, 2);
     expect(screen.read().value!.single.id, 2);
     expect(api.scheduleCalls, hasLength(before + 1));
   });
@@ -365,14 +365,14 @@ void main() {
     );
     final container = build(api);
     await container.read(sessionProvider.future);
-    final booked = container.read(bookedLessonsProvider.notifier);
+    final booked = container.read(bookedLessonsProvider('a1').notifier);
 
-    await container.read(bookedLessonsProvider.future);
+    await container.read(bookedLessonsProvider('a1').future);
     await booked.refreshAndSync();
     await booked.refreshAndSync();
     expect(api.lessonCalls, [5]);
     // The details (trainer) are there, the status comes from the fresh list.
-    expect(container.read(bookedLessonsProvider).value!.single.trainer, 'Anna');
+    expect(container.read(bookedLessonsProvider('a1')).value!.single.trainer, 'Anna');
   });
 
   test('a rescheduled lesson does get fresh details', () async {
@@ -381,12 +381,12 @@ void main() {
     );
     final container = build(api);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.future);
+    await container.read(bookedLessonsProvider('a1').future);
 
     api.lessons = [
       lessonFixture(id: 5, start: tomorrow.add(const Duration(hours: 1)), status: 'Booked'),
     ];
-    await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(api.lessonCalls, [5, 5]);
   });
 
@@ -400,16 +400,16 @@ void main() {
     await container.read(sessionProvider.future);
 
     // The list itself is thin…
-    expect((await container.read(lessonHistoryProvider.future)).single.trainer, isNull);
+    expect((await container.read(lessonHistoryProvider('a1').future)).single.trainer, isNull);
     // …the card fetches the trainer, and does not ask for it again afterwards.
-    expect((await container.read(pastLessonProvider(9).future))?.trainer, 'Ruben Smit');
-    expect((await container.read(pastLessonProvider(9).future))?.trainer, 'Ruben Smit');
+    expect((await container.read(pastLessonProvider(('a1', 9)).future))?.trainer, 'Ruben Smit');
+    expect((await container.read(pastLessonProvider(('a1', 9)).future))?.trainer, 'Ruben Smit');
     expect(api.lessonCalls, [9]);
 
     // Not after an app restart either: it is in the persistent cache.
     final restarted = build(api, cache: cache);
     await restarted.read(sessionProvider.future);
-    expect((await restarted.read(pastLessonProvider(9).future))?.trainer, 'Ruben Smit');
+    expect((await restarted.read(pastLessonProvider(('a1', 9)).future))?.trainer, 'Ruben Smit');
     expect(api.lessonCalls, [9]);
   });
 
@@ -417,9 +417,9 @@ void main() {
     final api = _FlakyApi(lessons: const []);
     final container = build(api);
     await container.read(sessionProvider.future);
-    expect(await container.read(pastLessonProvider(404).future), isNull);
-    container.invalidate(pastLessonProvider(404));
-    expect(await container.read(pastLessonProvider(404).future), isNull);
+    expect(await container.read(pastLessonProvider(('a1', 404)).future), isNull);
+    container.invalidate(pastLessonProvider(('a1', 404)));
+    expect(await container.read(pastLessonProvider(('a1', 404)).future), isNull);
     expect(api.attempts, 1);
   });
 
@@ -432,16 +432,16 @@ void main() {
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
     // Load the old state first (sync off), as the settings screen does.
-    expect((await container.read(syncProvider.future)).enabled, isFalse);
+    expect((await container.read(syncProvider('a1').future)).enabled, isFalse);
 
     await container
-        .read(syncProvider.notifier)
+        .read(syncProvider('a1').notifier)
         .choose(
           SyncTargetKind.calDav,
           calendar: const CalendarInfo(id: 'cal', name: 'Sport'),
         );
-    final booked = await container.read(bookedLessonsProvider.future);
-    final result = await container.read(syncProvider.notifier).run(booked);
+    final booked = await container.read(bookedLessonsProvider('a1').future);
+    final result = await container.read(syncProvider('a1').notifier).run(booked);
 
     expect(result?.created, 1);
     expect(target.events.values.single.uid, lessonUid(5));
@@ -452,8 +452,8 @@ void main() {
     final target = FakeCalendarTarget();
     final container = build(api, target: target);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.future);
-    await container.read(bookedLessonsProvider.notifier).book(api.lessons.single);
+    await container.read(bookedLessonsProvider('a1').future);
+    await container.read(bookedLessonsProvider('a1').notifier).book(api.lessons.single);
     expect(target.events, isEmpty);
   });
 
@@ -466,10 +466,10 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'old');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(target.events, hasLength(1));
 
-    await container.read(syncProvider.notifier).choose(SyncTargetKind.off);
+    await container.read(syncProvider('a1').notifier).choose(SyncTargetKind.off);
     expect(target.events, isEmpty);
     expect(settings.sync.enabled, isFalse);
   });
@@ -478,9 +478,11 @@ void main() {
     final api = _FailsAfterBookingApi(lessons: [lessonFixture(id: 5, start: tomorrow)]);
     final container = build(api);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.future);
+    await container.read(bookedLessonsProvider('a1').future);
 
-    final result = await container.read(bookedLessonsProvider.notifier).book(api.lessons.single);
+    final result = await container
+        .read(bookedLessonsProvider('a1').notifier)
+        .book(api.lessons.single);
     expect(result.success, isTrue);
     expect(api.joined, [(5, false)]);
   });
@@ -494,8 +496,8 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    final sync = container.read(syncProvider.notifier);
-    final first = await container.read(bookedLessonsProvider.future);
+    final sync = container.read(syncProvider('a1').notifier);
+    final first = await container.read(bookedLessonsProvider('a1').future);
 
     // The sync at start-up is busy writing lesson 5…
     final running = sync.run(first);
@@ -529,7 +531,7 @@ void main() {
     final container = build(api, settings: settings, target: target, lock: lock);
 
     await container.read(sessionProvider.future);
-    final result = await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    final result = await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(result?.created, 1);
     expect(target.events.values.single.uid, lessonUid(5));
   });
@@ -543,13 +545,13 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'old');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(target.events, hasLength(1));
 
     // No connection to the calendar at the moment of switching: the switch goes ahead.
     target.down = true;
     await container
-        .read(syncProvider.notifier)
+        .read(syncProvider('a1').notifier)
         .choose(
           SyncTargetKind.calDav,
           calendar: const CalendarInfo(id: 'new', name: 'New'),
@@ -559,7 +561,7 @@ void main() {
 
     // The next sync that goes through takes the old calendar along.
     target.down = false;
-    await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+    await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
     expect(settings.sync.leftovers, isEmpty);
     expect(target.calendars, {'new'});
   });
@@ -579,7 +581,7 @@ void main() {
         settingsServiceProvider.overrideWithValue(settings),
         cacheServiceProvider.overrideWithValue(FakeCacheService()),
         syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-        syncTargetFactoryProvider.overrideWithValue((_) async => target),
+        syncTargetFactoryProvider.overrideWithValue((_, _) async => target),
         syncLockProvider.overrideWithValue(noSyncLock),
       ],
     );
@@ -590,9 +592,9 @@ void main() {
         .read(sessionProvider.notifier)
         .chooseLocation(const Location(id: 1, name: 'Demo'));
 
-    final lessons = await container.read(bookedLessonsProvider.future);
+    final lessons = await container.read(bookedLessonsProvider('a1').future);
     expect(lessons, isNotEmpty, reason: 'the demo has booked lessons to tempt the sync with');
-    expect(await container.read(syncProvider.notifier).run(lessons), isNull);
+    expect(await container.read(syncProvider('a1').notifier).run(lessons), isNull);
     expect(target.events, isEmpty);
   });
 
@@ -608,12 +610,12 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
     final container = build(api, store: store, settings: settings);
     await container.read(sessionProvider.future);
-    expect((await container.read(syncProvider.future)).enabled, isTrue);
+    expect((await container.read(syncProvider('a1').future)).enabled, isTrue);
 
     await container.read(sessionProvider.notifier).logout();
     expect(settings.sync.enabled, isFalse);
     expect(store.calDav, isNull);
-    expect((await container.read(syncProvider.future)).enabled, isFalse);
+    expect((await container.read(syncProvider('a1').future)).enabled, isFalse);
   });
 
   test('a sync error is kept as data and worded in the language of the reader', () {
@@ -643,9 +645,9 @@ void main() {
       ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
     final container = build(api, settings: settings, target: target);
     await container.read(sessionProvider.future);
-    final sync = container.read(syncProvider.notifier);
+    final sync = container.read(syncProvider('a1').notifier);
 
-    final running = sync.run(await container.read(bookedLessonsProvider.future));
+    final running = sync.run(await container.read(bookedLessonsProvider('a1').future));
     await pumpEventQueue();
     await sync.setReminder(30);
     target.release();
@@ -666,8 +668,10 @@ void main() {
     final session = await container.read(sessionProvider.future);
 
     // What backgroundSyncDispatcher does.
-    final lessons = await container.read(bookedLessonsFetcherProvider).fetch(session.location!.id);
-    await container.read(syncProvider.notifier).run(lessons);
+    final lessons = await container
+        .read(bookedLessonsFetcherProvider('a1'))
+        .fetch(session.location!.id);
+    await container.read(syncProvider('a1').notifier).run(lessons);
 
     expect(api.bookedCalls, hasLength(1));
     expect(api.lessonCalls, [5]);
@@ -691,8 +695,8 @@ void main() {
       final container = build(api);
       await container.read(sessionProvider.future);
 
-      await container.read(scheduleProvider(sunday).future);
-      await container.read(scheduleWeekProvider(weekOf(sunday)).future);
+      await container.read(scheduleProvider((7, sunday)).future);
+      await container.read(scheduleWeekProvider((7, weekOf(sunday))).future);
       expect(api.scheduleCalls, [
         (sunday, DateTime(2026, 10, 26)),
         (DateTime(2026, 10, 19), DateTime(2026, 10, 26)),

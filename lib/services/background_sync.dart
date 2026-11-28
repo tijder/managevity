@@ -37,17 +37,25 @@ void backgroundSyncDispatcher() {
           SettingsService.currentSchema) {
         return true;
       }
-      final settings = await container.read(syncProvider.future);
-      if (!settings.enabled) return true;
       final session = await container.read(sessionProvider.future);
-      if (!session.ready) return true;
-      // Straight through the fetcher, not the notifier: reading the notifier runs its build,
-      // which fetches as well. Throws on a network error, so that we never sync against an
-      // empty list.
-      final lessons = await container
-          .read(bookedLessonsFetcherProvider)
-          .fetch(session.location!.id);
-      await container.read(syncProvider.notifier).run(lessons);
+      // Every account that syncs, one after the other; one that fails (no connection, a
+      // refused token) does not keep the next from its turn.
+      for (final account in session.active) {
+        try {
+          if (account.demo) continue;
+          final settings = await container.read(syncProvider(account.id).future);
+          if (!settings.enabled) continue;
+          // Straight through the fetcher, not the notifier: reading the notifier runs its
+          // build, which fetches as well. Throws on a network error, so that we never sync
+          // against an empty list.
+          final lessons = await container
+              .read(bookedLessonsFetcherProvider(account.id))
+              .fetch(account.location!.id);
+          await container.read(syncProvider(account.id).notifier).run(lessons);
+        } on Exception catch (e) {
+          debugPrint('[BackgroundSync] ${account.id}: $e');
+        }
+      }
       return true;
     } on Exception catch (e) {
       debugPrint('[BackgroundSync] $e');

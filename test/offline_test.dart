@@ -78,7 +78,7 @@ void main() {
         settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
         cacheServiceProvider.overrideWithValue(sharedCache),
         syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-        syncTargetFactoryProvider.overrideWithValue((_) async => target),
+        syncTargetFactoryProvider.overrideWithValue((_, _) async => target),
         syncLockProvider.overrideWithValue(noSyncLock),
       ],
     );
@@ -98,8 +98,8 @@ void main() {
       final day = dayOf(tomorrow);
 
       // A normal visit fills the cache (the day first, then the week in the background).
-      expect((await first.read(scheduleProvider(day).future)).single.id, 1);
-      await first.read(scheduleWeekProvider(weekOf(day)).future);
+      expect((await first.read(scheduleProvider((7, day)).future)).single.id, 1);
+      await first.read(scheduleWeekProvider((7, weekOf(day))).future);
       await settle();
       expect(first.read(offlineProvider), isFalse);
 
@@ -107,15 +107,15 @@ void main() {
       api.online = false;
       final (second, _) = build(api, cache: cache);
       await second.read(sessionProvider.future);
-      expect((await second.read(scheduleProvider(day).future)).single.id, 1);
+      expect((await second.read(scheduleProvider((7, day)).future)).single.id, 1);
       await settle();
       expect(second.read(offlineProvider), isTrue);
 
       // Connection back, refresh: the notice goes away.
       api.online = true;
-      second.invalidate(scheduleWeekProvider(weekOf(day)));
-      second.invalidate(scheduleProvider(day));
-      await second.read(scheduleProvider(day).future);
+      second.invalidate(scheduleWeekProvider((7, weekOf(day))));
+      second.invalidate(scheduleProvider((7, day)));
+      await second.read(scheduleProvider((7, day)).future);
       await settle();
       expect(second.read(offlineProvider), isFalse);
     },
@@ -127,7 +127,7 @@ void main() {
     await container.read(sessionProvider.future);
     // Listen like a screen does: an auto-dispose provider nobody listens to is thrown away
     // mid-load, and then the error you get is about that instead of the real one.
-    final provider = scheduleProvider(dayOf(tomorrow));
+    final provider = scheduleProvider((7, dayOf(tomorrow)));
     container.listen(provider, (_, _) {});
     await expectLater(
       container.read(provider.future),
@@ -141,12 +141,12 @@ void main() {
     );
     final (first, cache) = build(api);
     await first.read(sessionProvider.future);
-    await first.read(bookedLessonsProvider.future);
+    await first.read(bookedLessonsProvider('a1').future);
 
     api.online = false;
     final (second, _) = build(api, cache: cache);
     await second.read(sessionProvider.future);
-    expect((await second.read(bookedLessonsProvider.future)).single.id, 5);
+    expect((await second.read(bookedLessonsProvider('a1').future)).single.id, 5);
     await settle();
     expect(second.read(offlineProvider), isTrue);
   });
@@ -161,7 +161,7 @@ void main() {
         ..sync = const SyncSettings(kind: SyncTargetKind.calDav, calendarId: 'cal');
       final (container, _) = build(api, settings: settings, target: _BrokenCalendar());
       await container.read(sessionProvider.future);
-      await container.read(bookedLessonsProvider.notifier).refreshAndSync();
+      await container.read(bookedLessonsProvider('a1').notifier).refreshAndSync();
 
       final message = describeSyncError(
         lookupAppLocalizations(const Locale('en')),
@@ -180,7 +180,7 @@ void main() {
     final (first, cache) = build(api);
     await first.read(sessionProvider.future);
     final day = dayOf(tomorrow);
-    await first.read(scheduleWeekProvider(weekOf(day)).future);
+    await first.read(scheduleWeekProvider((7, weekOf(day))).future);
 
     for (final failure in const [
       SportivityException(AppError.server, statusCode: 500),
@@ -191,7 +191,7 @@ void main() {
         ..failure = failure;
       final (second, _) = build(api, cache: cache);
       await second.read(sessionProvider.future);
-      final provider = scheduleWeekProvider(weekOf(day));
+      final provider = scheduleWeekProvider((7, weekOf(day)));
       second.listen(provider, (_, _) {});
       await expectLater(second.read(provider.future), throwsA(same(failure)));
       await settle();
@@ -205,14 +205,14 @@ void main() {
     );
     final (first, cache) = build(api);
     await first.read(sessionProvider.future);
-    await first.read(bookedLessonsProvider.future);
+    await first.read(bookedLessonsProvider('a1').future);
 
     api
       ..online = false
       ..failure = const SportivityException(AppError.server, statusCode: 502);
     final (second, _) = build(api, cache: cache);
     await second.read(sessionProvider.future);
-    expect((await second.read(bookedLessonsProvider.future)).single.id, 5);
+    expect((await second.read(bookedLessonsProvider('a1').future)).single.id, 5);
     await settle();
     expect(second.read(offlineProvider), isTrue);
   });
@@ -224,13 +224,13 @@ void main() {
     );
     final (first, cache) = build(api);
     await first.read(sessionProvider.future);
-    expect((await first.read(lessonHistoryProvider.future)).single.id, 8);
+    expect((await first.read(lessonHistoryProvider('a1').future)).single.id, 8);
 
     api.online = false;
     final (second, _) = build(api, cache: cache);
     await second.read(sessionProvider.future);
-    second.listen(lessonHistoryProvider, (_, _) {});
-    expect((await second.read(lessonHistoryProvider.future)).single.id, 8);
+    second.listen(lessonHistoryProvider('a1'), (_, _) {});
+    expect((await second.read(lessonHistoryProvider('a1').future)).single.id, 8);
     await settle();
     expect(second.read(offlineProvider), isTrue);
   });

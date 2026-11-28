@@ -3,13 +3,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account.dart';
 import '../models/lesson.dart';
 import '../utils/color.dart';
+import 'account_chip.dart';
 
 class LessonCard extends StatelessWidget {
-  const LessonCard({super.key, required this.lesson, required this.onTap, this.showDate = false});
+  const LessonCard({
+    super.key,
+    required this.lesson,
+    required this.onTap,
+    this.showDate = false,
+    this.owners = const [],
+  });
 
   final Lesson lesson;
+
+  /// Whose booking this is, when more than one account is signed in: shown as initials
+  /// under the status. Empty with a single account — there is nobody to tell apart.
+  final List<Account> owners;
   final VoidCallback onTap;
   final bool showDate;
 
@@ -83,7 +95,33 @@ class LessonCard extends StatelessWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.all(12),
-                    child: Center(child: _status(l10n, theme)),
+                    child: Center(
+                      child: owners.isEmpty
+                          ? _status(l10n, theme)
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                _status(l10n, theme),
+                                const SizedBox(height: 6),
+                                Semantics(
+                                  label: [for (final o in owners) accountLabel(l10n, o)].join(', '),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (final owner in owners)
+                                        Padding(
+                                          padding: const EdgeInsets.only(left: 4),
+                                          child: ExcludeSemantics(
+                                            child: AccountAvatar(account: owner),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
                   ),
                 ],
               ),

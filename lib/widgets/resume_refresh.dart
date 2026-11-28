@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/content_providers.dart';
+import '../models/account.dart';
 import '../providers/lessons_provider.dart';
+import '../providers/session_provider.dart';
 
 /// Fetches what is on screen again when the app comes back after a while.
 ///
@@ -56,9 +58,11 @@ class _ResumeRefreshState extends ConsumerState<ResumeRefresh> {
     ref.invalidate(heatmapWeekProvider);
     // Not invalidated but refreshed: the calendar should follow, and a failure must leave
     // the list that is there alone.
-    if (ref.read(bookedLessonsProvider.exists)) {
+    for (final account in ref.read(sessionProvider).value?.active ?? const <Account>[]) {
+      final booked = bookedLessonsProvider(account.id);
+      if (!ref.read(booked.exists)) continue;
       ref
-          .read(bookedLessonsProvider.notifier)
+          .read(booked.notifier)
           .refreshAndSync()
           .then(
             (_) {},

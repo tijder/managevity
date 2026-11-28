@@ -4,7 +4,9 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/account.dart';
 import '../models/lesson.dart';
+import '../models/location.dart';
 import '../services/cache_service.dart';
 import '../services/calendar/sync_engine.dart';
 import '../services/sportivity_api.dart';
@@ -32,9 +34,6 @@ class OfflineNotifier extends Notifier<bool> {
 
 final offlineProvider = NotifierProvider<OfflineNotifier, bool>(OfflineNotifier.new);
 
-/// The schedule of a whole week in a single call, kept as stock: days that are in here cost
-/// no further request and no waiting. Stays around for ten minutes after the last screen
-/// looked at it; refreshing fetches it again.
 /// Fetches through [fetch] and keeps a copy under [key]; when the server cannot be reached,
 /// returns that copy and raises the offline notice. Only then: a refused token or a server
 /// error stays an error, otherwise it would pass for "offline" with stale data.
@@ -64,13 +63,56 @@ List<Lesson> _all(List<Lesson> lessons) => lessons;
 String _weekKey(int locationId, DateTime monday) =>
     'schedule:$locationId:${monday.toIso8601String().substring(0, 10)}';
 
-final scheduleWeekProvider = FutureProvider.autoDispose.family<List<Lesson>, DateTime>((
+/// The accounts that are signed in and go to [locationId], in the order they were added.
+List<Account> _accountsAt(Ref ref, int locationId) => [
+  for (final a in ref.watch(sessionProvider).value?.active ?? const <Account>[])
+    if (a.location!.id == locationId) a,
+];
+
+/// The account a location's schedule is fetched through: the first one that goes there.
+/// The schedule is the same for everyone at a location, so it is asked for once, not once
+/// per account; who else is booked comes from their own lists ([bookingsAtProvider]).
+final locationAccountProvider = Provider.family<String, int>((ref, locationId) {
+  final accounts = _accountsAt(ref, locationId);
+  if (accounts.isEmpty) throw StateError('Nobody is signed in at location $locationId');
+  return accounts.first.id;
+});
+
+/// The location of [account]; throws when it has none (or is signed out).
+final accountLocationProvider = Provider.family<int, String>((ref, account) {
+  final location = ref.watch(
+    sessionProvider.select((s) {
+      final a = s.value?.account(account);
+      return a != null && a.ready ? a.location!.id : null;
+    }),
+  );
+  if (location == null) throw StateError('Account $account has no location');
+  return location;
+});
+
+/// The locations the signed-in accounts go to, the selected account's first.
+final locationsInUseProvider = Provider<List<Location>>((ref) {
+  final session = ref.watch(sessionProvider).value;
+  final byId = <int, Location>{};
+  for (final a in [?session?.selected, ...?session?.active]) {
+    if (a.location case final location?) byId.putIfAbsent(location.id, () => location);
+  }
+  return byId.values.toList();
+});
+
+/// A location and a day (or the Monday of a week) in it.
+typedef LocationDay = (int locationId, DateTime day);
+
+/// The schedule of a whole week in a single call, kept as stock: days that are in here cost
+/// no further request and no waiting. Stays around for ten minutes after the last screen
+/// looked at it; refreshing fetches it again.
+final scheduleWeekProvider = FutureProvider.autoDispose.family<List<Lesson>, LocationDay>((
   ref,
-  monday,
+  key,
 ) async {
-  final api = ref.watch(apiProvider);
+  final (locationId, monday) = key;
+  final api = ref.watch(accountApiProvider(ref.watch(locationAccountProvider(locationId))));
   ref.watch(cacheServiceProvider);
-  final locationId = ref.watch(locationIdProvider);
 
   final link = ref.keepAlive();
   final timer = Timer(const Duration(minutes: 10), link.close);
@@ -83,18 +125,19 @@ final scheduleWeekProvider = FutureProvider.autoDispose.family<List<Lesson>, Dat
   );
 });
 
-/// The schedule of a single day.
+/// The schedule of a single day at a location, as the account it is fetched through sees
+/// it ([locationAccountProvider]).
 ///
 /// Requesting a whole week is noticeably heavier for the server than a single day, so
 /// waiting for the week made the first screen slow. Hence: if the week is already there,
 /// the day comes out of it (instantly). If not, only this day is fetched — and the week
 /// only afterwards, in the background, so the *next* day you tap is there right away.
-final scheduleProvider = FutureProvider.autoDispose.family<List<Lesson>, DateTime>((
+final scheduleProvider = FutureProvider.autoDispose.family<List<Lesson>, LocationDay>((
   ref,
-  day,
+  key,
 ) async {
-  final api = ref.watch(apiProvider);
-  final locationId = ref.watch(locationIdProvider);
+  final (locationId, day) = key;
+  final api = ref.watch(accountApiProvider(ref.watch(locationAccountProvider(locationId))));
   final monday = weekOf(day);
   List<Lesson> ofDay(List<Lesson> lessons) => lessons.where((l) => dayOf(l.start) == day).toList();
 
@@ -102,7 +145,7 @@ final scheduleProvider = FutureProvider.autoDispose.family<List<Lesson>, DateTim
   // has to wait until this day is in. And read, not watch: when the week arrives later,
   // this day does not need to reload. The price of not watching is that whoever invalidates
   // the week has to invalidate the day as well (see [refreshSchedule]).
-  final weekProvider = scheduleWeekProvider(monday);
+  final weekProvider = scheduleWeekProvider((locationId, monday));
   List<Lesson>? week;
   if (ref.read(weekProvider.exists)) {
     final state = ref.read(weekProvider);
@@ -144,22 +187,23 @@ final scheduleProvider = FutureProvider.autoDispose.family<List<Lesson>, DateTim
   }
   if (week == null) {
     // Do not await and ignore errors: this is a head start, not a precondition.
-    unawaited(ref.read(scheduleWeekProvider(monday).future).then((_) {}, onError: (_) {}));
+    unawaited(ref.read(weekProvider.future).then((_) {}, onError: (_) {}));
   }
   return lessons;
 });
 
-/// Fetches the week of [day] again. The day does not watch the week, so it is invalidated
-/// along with it — otherwise it would keep answering with what it had.
-Future<void> refreshSchedule(WidgetRef ref, DateTime day) async {
-  ref.invalidate(scheduleWeekProvider(weekOf(day)));
-  ref.invalidate(scheduleProvider(day));
-  await ref.read(scheduleProvider(day).future);
+/// Fetches the week of [day] at [locationId] again. The day does not watch the week, so it
+/// is invalidated along with it — otherwise it would keep answering with what it had.
+Future<void> refreshSchedule(WidgetRef ref, int locationId, DateTime day) async {
+  ref.invalidate(scheduleWeekProvider((locationId, weekOf(day))));
+  ref.invalidate(scheduleProvider((locationId, day)));
+  await ref.read(scheduleProvider((locationId, day)).future);
 }
 
-/// Fetches the booked lessons, with details, and keeps a copy for offline use. Separate from
-/// [BookedLessonsNotifier] so that the background task can fetch and sync without first
-/// running the notifier's build — which fetches too, and would double every call.
+/// Fetches the booked lessons of one account, with details, and keeps a copy for offline
+/// use. Separate from [BookedLessonsNotifier] so that the background task can fetch and
+/// sync without first running the notifier's build — which fetches too, and would double
+/// every call.
 class BookedLessonsFetcher {
   BookedLessonsFetcher(this._api, this._cache, this._account);
 
@@ -231,19 +275,25 @@ class BookedLessonsFetcher {
   }
 }
 
-final bookedLessonsFetcherProvider = Provider<BookedLessonsFetcher>(
-  (ref) => BookedLessonsFetcher(
-    ref.watch(apiProvider),
+final bookedLessonsFetcherProvider = Provider.family<BookedLessonsFetcher, String>(
+  (ref, account) => BookedLessonsFetcher(
+    ref.watch(accountApiProvider(account)),
     ref.watch(cacheServiceProvider),
-    ref.watch(accountIdProvider),
+    account,
   ),
 );
 
+/// The booked lessons of one account. What the screens show is all accounts together:
+/// [allBookedLessonsProvider].
 class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
+  BookedLessonsNotifier(this.account);
+
+  final String account;
+
   @override
   Future<List<Lesson>> build() async {
-    final locationId = ref.watch(locationIdProvider);
-    final fetcher = ref.watch(bookedLessonsFetcherProvider);
+    final locationId = ref.watch(accountLocationProvider(account));
+    final fetcher = ref.watch(bookedLessonsFetcherProvider(account));
     final cache = ref.watch(cacheServiceProvider);
     try {
       final lessons = await fetcher.fetch(locationId);
@@ -260,8 +310,8 @@ class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
 
   Future<List<Lesson>> _refresh() async {
     final lessons = await ref
-        .read(bookedLessonsFetcherProvider)
-        .fetch(ref.read(locationIdProvider));
+        .read(bookedLessonsFetcherProvider(account))
+        .fetch(ref.read(accountLocationProvider(account)));
     state = AsyncData(lessons);
     return lessons;
   }
@@ -270,21 +320,21 @@ class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
   /// list caused by a network error must never empty the calendar.
   Future<SyncResult?> refreshAndSync() async {
     final lessons = await _refresh();
-    return ref.read(syncProvider.notifier).run(lessons);
+    return ref.read(syncProvider(account).notifier).run(lessons);
   }
 
   Future<BookingResult> book(Lesson lesson, {bool buy = false}) async {
     final result = await ref
-        .read(apiProvider)
-        .joinLesson(lesson.id, ref.read(locationIdProvider), buy: buy);
+        .read(accountApiProvider(account))
+        .joinLesson(lesson.id, ref.read(accountLocationProvider(account)), buy: buy);
     if (result.success) await _afterChange(lesson);
     return result;
   }
 
   Future<BookingResult> cancel(Lesson lesson) async {
     final result = await ref
-        .read(apiProvider)
-        .cancelLesson(lesson.id, ref.read(locationIdProvider));
+        .read(accountApiProvider(account))
+        .cancelLesson(lesson.id, ref.read(accountLocationProvider(account)));
     if (result.success) await _afterChange(lesson);
     return result;
   }
@@ -293,32 +343,138 @@ class BookedLessonsNotifier extends AsyncNotifier<List<Lesson>> {
   /// A failed refresh is logged and the list simply catches up at the next fetch. The
   /// calendar is not waited for: the user gets their answer as soon as the list is fresh.
   Future<void> _afterChange(Lesson lesson) async {
-    final day = dayOf(lesson.start);
-    ref.invalidate(scheduleWeekProvider(weekOf(day)));
-    ref.invalidate(scheduleProvider(day));
-    ref.invalidate(lessonProvider(lesson.id));
     try {
+      final locationId = ref.read(accountLocationProvider(account));
+      final day = dayOf(lesson.start);
+      ref.invalidate(scheduleWeekProvider((locationId, weekOf(day))));
+      ref.invalidate(scheduleProvider((locationId, day)));
+      // For everyone who can see this lesson: the number of people going has changed.
+      for (final other in ref.read(sessionProvider).value?.active ?? const <Account>[]) {
+        if (other.location!.id == locationId) ref.invalidate(lessonProvider((other.id, lesson.id)));
+      }
       final lessons = await _refresh();
-      unawaited(ref.read(syncProvider.notifier).run(lessons));
+      unawaited(ref.read(syncProvider(account).notifier).run(lessons));
     } on Exception catch (e) {
       debugPrint('[booking] refresh after change failed: $e');
     }
   }
 }
 
-final bookedLessonsProvider = AsyncNotifierProvider<BookedLessonsNotifier, List<Lesson>>(
-  BookedLessonsNotifier.new,
+final bookedLessonsProvider =
+    AsyncNotifierProvider.family<BookedLessonsNotifier, List<Lesson>, String>(
+      BookedLessonsNotifier.new,
+    );
+
+/// Several accounts' lists as one. Loading until every account has answered once; after
+/// that an account that is fetching again (or failing) keeps what it had. An error only
+/// when nobody has anything to show — one that fails next to one that works is reported by
+/// [failedAccountsOf] instead, so its lessons are not silently missing.
+AsyncValue<List<SharedLesson>> _combine(
+  Ref ref,
+  AsyncValue<List<Lesson>> Function(String account) watch, {
+  bool newestFirst = false,
+}) {
+  final accounts = ref.watch(sessionProvider).value?.active ?? const <Account>[];
+  final merged = <(int, int), SharedLesson>{};
+  Object? error;
+  StackTrace? stack;
+  var answered = 0, pending = false;
+  for (final account in accounts) {
+    final value = watch(account.id);
+    final lessons = value.value;
+    if (lessons == null) {
+      if (value.hasError) {
+        error ??= value.error;
+        stack ??= value.stackTrace;
+      } else {
+        pending = true;
+      }
+      continue;
+    }
+    answered++;
+    final locationId = account.location!.id;
+    for (final lesson in lessons) {
+      final known = merged[(locationId, lesson.id)];
+      merged[(locationId, lesson.id)] = SharedLesson(
+        // The first account's copy: the lesson is the same, only the status differs.
+        lesson: known?.lesson ?? lesson,
+        locationId: locationId,
+        bookings: {...?known?.bookings, account.id: lesson.bookingStatus},
+      );
+    }
+  }
+  if (pending) return const AsyncLoading();
+  if (answered == 0 && error != null) return AsyncError(error, stack ?? StackTrace.current);
+  final all = merged.values.toList()
+    ..sort(
+      (a, b) => newestFirst
+          ? b.lesson.startUtc.compareTo(a.lesson.startUtc)
+          : a.lesson.startUtc.compareTo(b.lesson.startUtc),
+    );
+  return AsyncData(all);
+}
+
+/// The accounts whose list could not be fetched while others' could, with the error.
+List<(Account, Object)> _failures(Ref ref, AsyncValue<List<Lesson>> Function(String) watch) => [
+  for (final account in ref.watch(sessionProvider).value?.active ?? const <Account>[])
+    if (watch(account.id) case AsyncValue(hasValue: false, :final error?)) (account, error),
+];
+
+/// Everyone's booked lessons together; a lesson two accounts are in appears once.
+final allBookedLessonsProvider = Provider<AsyncValue<List<SharedLesson>>>(
+  (ref) => _combine(ref, (id) => ref.watch(bookedLessonsProvider(id))),
+);
+
+final bookedFailuresProvider = Provider<List<(Account, Object)>>(
+  (ref) => _failures(ref, (id) => ref.watch(bookedLessonsProvider(id))),
+);
+
+/// Who is booked for what at [locationId], by lesson id, from each account's own list.
+/// The schedule only says it for the account it was fetched through.
+final bookingsAtProvider = Provider.family<Map<int, Map<String, BookingStatus>>, int>((
+  ref,
+  locationId,
+) {
+  final result = <int, Map<String, BookingStatus>>{};
+  for (final account in _accountsAt(ref, locationId)) {
+    for (final lesson in ref.watch(bookedLessonsProvider(account.id)).value ?? const <Lesson>[]) {
+      if (lesson.bookingStatus.isMine) {
+        (result[lesson.id] ??= {})[account.id] = lesson.bookingStatus;
+      }
+    }
+  }
+  return result;
+});
+
+/// [lesson] from the schedule of [locationId] with everyone who is in it: the account the
+/// schedule was fetched through says so itself (and knows about the waiting list), the
+/// others by their booked lists.
+SharedLesson shareLesson(
+  Lesson lesson, {
+  required int locationId,
+  required String fetchedBy,
+  required Map<int, Map<String, BookingStatus>> bookings,
+}) => SharedLesson(
+  lesson: lesson,
+  locationId: locationId,
+  bookings: {
+    ...?bookings[lesson.id],
+    if (lesson.bookingStatus.isMine) fetchedBy: lesson.bookingStatus,
+  },
 );
 
 /// How many days back "History" looks.
 const kHistoryDays = 365;
 
-/// Past lessons, newest first. Read-only: the calendar sync does not look at these.
-final lessonHistoryProvider = FutureProvider.autoDispose<List<Lesson>>((ref) async {
-  final api = ref.watch(apiProvider);
+/// Past lessons of one account, newest first. Read-only: the calendar sync does not look
+/// at these.
+final lessonHistoryProvider = FutureProvider.autoDispose.family<List<Lesson>, String>((
+  ref,
+  account,
+) async {
+  final api = ref.watch(accountApiProvider(account));
   ref.watch(cacheServiceProvider);
-  final locationId = ref.watch(locationIdProvider);
-  final account = ref.watch(accountIdProvider);
+  final locationId = ref.watch(accountLocationProvider(account));
   final today = dayOf(clock.now());
   return _fetchOrCached(
     ref,
@@ -328,6 +484,15 @@ final lessonHistoryProvider = FutureProvider.autoDispose<List<Lesson>>((ref) asy
         lessons.where((l) => l.isPast).toList()..sort((a, b) => b.startUtc.compareTo(a.startUtc)),
   );
 });
+
+/// Everyone's past lessons together, newest first.
+final allHistoryProvider = Provider.autoDispose<AsyncValue<List<SharedLesson>>>(
+  (ref) => _combine(ref, (id) => ref.watch(lessonHistoryProvider(id)), newestFirst: true),
+);
+
+final historyFailuresProvider = Provider.autoDispose<List<(Account, Object)>>(
+  (ref) => _failures(ref, (id) => ref.watch(lessonHistoryProvider(id))),
+);
 
 /// The details of lessons that have taken place, stored permanently. The history list is
 /// the thin variant (no trainer, no room); who taught the lesson comes from a separate call
@@ -371,55 +536,69 @@ class PastLessonDetails {
   }
 }
 
-final pastLessonDetailsProvider = Provider<PastLessonDetails>((ref) {
+final pastLessonDetailsProvider = Provider.family<PastLessonDetails, String>((ref, account) {
   // A new session starts with an empty memory; the persistent cache has already been wiped
   // on logout.
-  ref.watch(sessionProvider.select((s) => s.value?.loggedIn));
+  ref.watch(sessionProvider.select((s) => s.value?.account(account)?.needsLogin));
   return PastLessonDetails(
-    ref.watch(apiProvider),
+    ref.watch(accountApiProvider(account)),
     ref.watch(cacheServiceProvider),
-    ref.watch(accountIdProvider),
+    account,
   );
 });
 
+/// An account and a lesson as that account sees it.
+typedef AccountLesson = (String account, int lessonId);
+
 /// A single lesson from the history, completed with trainer and room once they are known.
-final pastLessonProvider = FutureProvider.autoDispose.family<Lesson?, int>(
-  (ref, id) => ref.watch(pastLessonDetailsProvider).load(id),
+final pastLessonProvider = FutureProvider.autoDispose.family<Lesson?, AccountLesson>(
+  (ref, key) => ref.watch(pastLessonDetailsProvider(key.$1)).load(key.$2),
 );
 
-/// Lessons as a list last showed them, by id. A card hands its lesson over when it is
-/// tapped, so the detail screen has something to draw at once — and something to fall back
-/// on without a connection — while every page keeps a plain URL with just the id in it.
+/// Lessons as a list last showed them, by location and id. A card hands its lesson over
+/// when it is tapped, so the detail screen has something to draw at once — and something to
+/// fall back on without a connection — while every page keeps a plain URL.
 class LessonPreviews {
-  final _byId = <int, Lesson>{};
+  final _byId = <(int, int), SharedLesson>{};
 
-  void remember(Lesson lesson) => _byId[lesson.id] = lesson;
+  void remember(SharedLesson lesson) => _byId[(lesson.locationId, lesson.lesson.id)] = lesson;
 
-  Lesson? operator [](int id) => _byId[id];
+  SharedLesson? find(int locationId, int id) => _byId[(locationId, id)];
+
+  /// The lesson as [account] saw it in the list: with its own status, not someone else's.
+  Lesson? of(int locationId, int id, String account) {
+    final known = find(locationId, id);
+    return known?.lesson.copyWith(
+      bookingStatus: known.bookings[account] ?? const BookingStatus(''),
+    );
+  }
 }
 
 final lessonPreviewsProvider = Provider<LessonPreviews>((ref) {
   // Somebody else's lessons must not survive a sign-out.
-  ref.watch(sessionProvider.select((s) => s.value?.loggedIn));
+  ref.watch(sessionProvider.select((s) => s.value?.accounts.map((a) => a.id).join(',')));
   return LessonPreviews();
 });
 
-/// A single lesson in full. When the server cannot be reached: the lesson as the list
-/// showed it, or as it was stored with the booked lessons, under the offline notice.
-final lessonProvider = FutureProvider.autoDispose.family<Lesson, int>((ref, id) async {
-  final api = ref.watch(apiProvider);
+/// A single lesson in full, as one account sees it (its own status, and whether it may
+/// book). When the server cannot be reached: the lesson as the list showed it, or as it
+/// was stored with the booked lessons, under the offline notice.
+final lessonProvider = FutureProvider.autoDispose.family<Lesson, AccountLesson>((ref, key) async {
+  final (account, id) = key;
+  final api = ref.watch(accountApiProvider(account));
+  final locationId = ref.watch(accountLocationProvider(account));
   try {
     final lesson = await api.lesson(id);
     ref.read(offlineProvider.notifier).report(offline: false);
     // A single lesson comes without the gym's clock times; the list it was tapped in had them.
-    return lesson.keepingGymTimeOf(ref.read(lessonPreviewsProvider)[id]);
+    return lesson.keepingGymTimeOf(ref.read(lessonPreviewsProvider).find(locationId, id)?.lesson);
   } on SportivityException catch (e) {
     if (!e.isUnreachable) rethrow;
     final known =
-        ref.read(lessonPreviewsProvider)[id] ??
+        ref.read(lessonPreviewsProvider).of(locationId, id, account) ??
         (await ref
                 .read(cacheServiceProvider)
-                .loadDetails(key: CacheService.scoped(ref.read(accountIdProvider), 'details')))[id]
+                .loadDetails(key: CacheService.scoped(account, 'details')))[id]
             ?.lesson;
     if (known == null) rethrow;
     ref.read(offlineProvider.notifier).report(offline: true);
@@ -427,6 +606,7 @@ final lessonProvider = FutureProvider.autoDispose.family<Lesson, int>((ref, id) 
   }
 });
 
+/// The favourites of the selected account.
 final likedLessonsProvider = FutureProvider.autoDispose<List<Lesson>>((ref) async {
   final api = ref.watch(apiProvider);
   return api.likedLessons(ref.watch(locationIdProvider));

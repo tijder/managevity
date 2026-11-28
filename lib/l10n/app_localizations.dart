@@ -1784,6 +1784,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in again'**
   String get loginAgainTitle;
+
+  /// No description provided for @lessonWhoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is going'**
+  String get lessonWhoTitle;
+
+  /// No description provided for @lessonNotBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not booked'**
+  String get lessonNotBooked;
+
+  /// No description provided for @lessonBookAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Book for everyone'**
+  String get lessonBookAll;
+
+  /// No description provided for @lessonForAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}'**
+  String lessonForAccount(String name);
+
+  /// No description provided for @accountResult.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {result}'**
+  String accountResult(String name, String result);
+
+  /// No description provided for @scheduleLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get scheduleLocation;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

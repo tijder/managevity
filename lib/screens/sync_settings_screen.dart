@@ -31,6 +31,9 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
 
+  /// Whose sync: the account that was selected when the page was opened.
+  late final String _account = ref.read(accountIdProvider);
+
   SyncTargetKind? _picking;
   List<CalendarInfo>? _calendars;
   bool _busy = false;
@@ -39,7 +42,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(credentialStoreProvider).readCalDav(ref.read(accountIdProvider)).then((c) {
+    ref.read(credentialStoreProvider).readCalDav(_account).then((c) {
       if (c == null || !mounted) return;
       _url.text = c.baseUrl;
       _username.text = c.username;
@@ -72,7 +75,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   }
 
   Future<void> _findCalendars(SyncTargetKind kind) => _guard(() async {
-    final sync = ref.read(syncProvider.notifier);
+    final sync = ref.read(syncProvider(_account).notifier);
     if (kind == SyncTargetKind.calDav) {
       await sync.saveCalDav(
         CalDavCredentials(
@@ -87,7 +90,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
   });
 
   Future<void> _choose(SyncTargetKind kind, CalendarInfo? calendar) => _guard(() async {
-    await ref.read(syncProvider.notifier).choose(kind, calendar: calendar);
+    await ref.read(syncProvider(_account).notifier).choose(kind, calendar: calendar);
     if (mounted) {
       setState(() {
         _picking = null;
@@ -102,7 +105,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     // Fetched fresh, never the offline copy: the calendar only follows a list that the
     // server has just confirmed.
-    final result = await ref.read(bookedLessonsProvider.notifier).refreshAndSync();
+    final result = await ref.read(bookedLessonsProvider(_account).notifier).refreshAndSync();
     if (result != null) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.syncResult(result.created, result.updated, result.deleted))),
@@ -117,8 +120,8 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.moreSync), actions: const [AccountAction()]),
       body: AsyncView(
-        value: ref.watch(syncProvider),
-        onRetry: () => ref.invalidate(syncProvider),
+        value: ref.watch(syncProvider(_account)),
+        onRetry: () => ref.invalidate(syncProvider(_account)),
         builder: (settings) {
           final kind = _picking ?? settings.kind;
           return ResponsiveListView(
@@ -245,7 +248,7 @@ class _SyncSettingsScreenState extends ConsumerState<SyncSettingsScreen> {
                     onChanged: _busy
                         ? null
                         : (minutes) async {
-                            await ref.read(syncProvider.notifier).setReminder(minutes);
+                            await ref.read(syncProvider(_account).notifier).setReminder(minutes);
                             await _syncNow();
                           },
                     items: [

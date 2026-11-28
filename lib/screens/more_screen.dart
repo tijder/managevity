@@ -31,7 +31,8 @@ class MoreScreen extends ConsumerWidget {
     final router = context.router.root;
     final buttons = ref.watch(gymButtonsProvider).value ?? const [];
     final logo = ref.watch(gymLogoProvider).value;
-    final sync = ref.watch(syncProvider).value;
+    final selected = session?.selected?.id;
+    final sync = selected == null ? null : ref.watch(syncProvider(selected)).value;
     final syncFailing = sync != null && sync.enabled && sync.lastError != null;
 
     Widget item(IconData icon, String title, PageRouteInfo route, {String? subtitle}) => ListTile(

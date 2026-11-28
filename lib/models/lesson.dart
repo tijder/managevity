@@ -240,3 +240,32 @@ extension type const BookingStatus(String raw) {
   /// Booked or on the waiting list: everything for which cancelling makes sense.
   bool get isMine => isBooked || isWaitingList;
 }
+
+/// A lesson as several accounts see it at once: the lesson itself is the same for everyone
+/// at the location, who is in it is not.
+class SharedLesson {
+  const SharedLesson({required this.lesson, required this.locationId, this.bookings = const {}});
+
+  final Lesson lesson;
+
+  /// Lesson ids are the gym's own: two gyms may well use the same number.
+  final int locationId;
+
+  /// The accounts (by id) that are booked, on the waiting list, or took part.
+  final Map<String, BookingStatus> bookings;
+
+  /// One status to show for the lot: booked if anyone is, else the waiting list.
+  BookingStatus get status {
+    BookingStatus? waiting;
+    for (final status in bookings.values) {
+      if (status.isBooked) return status;
+      if (status.isWaitingList) waiting ??= status;
+    }
+    return waiting ?? const BookingStatus('');
+  }
+
+  /// The lesson carrying [status], for whatever draws a single lesson.
+  Lesson get shown => lesson.copyWith(bookingStatus: status);
+
+  bool get isMine => bookings.values.any((s) => s.isMine);
+}

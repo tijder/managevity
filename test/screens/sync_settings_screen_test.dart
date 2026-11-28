@@ -49,7 +49,7 @@ void main() {
           settingsServiceProvider.overrideWithValue(settings),
           cacheServiceProvider.overrideWithValue(FakeCacheService()),
           syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-          syncTargetFactoryProvider.overrideWithValue((_) async => target),
+          syncTargetFactoryProvider.overrideWithValue((_, _) async => target),
           syncLockProvider.overrideWithValue(noSyncLock),
         ],
         child: const MaterialApp(

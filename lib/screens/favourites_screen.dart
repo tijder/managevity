@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
+import '../models/lesson.dart';
 import '../providers/lessons_provider.dart';
+import '../providers/session_provider.dart';
 import '../router/app_router.dart';
 import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
@@ -45,7 +47,19 @@ class FavouritesScreen extends ConsumerWidget {
                           LessonCard(
                             lesson: lesson,
                             showDate: true,
-                            onTap: () => openLesson(context, ref, lesson),
+                            onTap: () => openLesson(
+                              context,
+                              ref,
+                              // The favourites are the selected account's.
+                              SharedLesson(
+                                lesson: lesson,
+                                locationId: ref.read(locationIdProvider),
+                                bookings: {
+                                  if (lesson.bookingStatus.isMine)
+                                    ref.read(accountIdProvider): lesson.bookingStatus,
+                                },
+                              ),
+                            ),
                           ),
                       ],
                     ),

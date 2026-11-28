@@ -19,6 +19,9 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:managevity/l10n/l10n.dart';
+import 'package:managevity/models/account.dart';
+import 'package:managevity/models/lesson.dart';
+import 'package:managevity/models/location.dart';
 import 'package:managevity/models/session.dart';
 import 'package:managevity/models/sync_settings.dart';
 import 'package:managevity/providers/services.dart';
@@ -69,6 +72,32 @@ const _pages = {
   'about': '/about',
 };
 
+/// The same screens with a second member signed in: whose booking is whose.
+const _sharedPages = {
+  'two-schedule': '/',
+  'two-my-lessons': '/mine',
+  'two-more': '/more',
+  'two-lesson': '/lesson/11',
+  'two-lesson-booked': '/lesson/7',
+  'two-accounts': '/accounts',
+};
+
+const _downtown = Location(id: 7, name: 'Downtown');
+const _two = [
+  Account(id: 'a1', user: 'robin', name: 'Robin Example', location: _downtown),
+  Account(id: 'a2', user: 'sam', name: 'Sam de Vries', location: _downtown),
+];
+
+/// The second member: in the lesson the first one is not in, and in one they share.
+DemoApi _secondApi() {
+  final api = DemoApi();
+  api.lessons = [
+    for (final l in api.lessons)
+      l.copyWith(bookingStatus: BookingStatus(const {7, 11}.contains(l.id) ? 'Booked' : '')),
+  ];
+  return api;
+}
+
 void main() {
   setUpAll(() async {
     await _loadFonts();
@@ -76,7 +105,11 @@ void main() {
   });
 
   for (final MapEntry(key: sizeName, value: size) in _sizes.entries) {
-    for (final MapEntry(key: name, value: path) in {..._pages, 'login': '/login'}.entries) {
+    for (final MapEntry(key: name, value: path) in {
+      ..._pages,
+      'login': '/login',
+      ..._sharedPages,
+    }.entries) {
       // Only with --update-goldens: the images depend on the machine's fonts and renderer,
       // so comparing with an earlier run would turn `flutter test` red for no reason.
       testWidgets(
@@ -91,12 +124,15 @@ void main() {
 
           final brightness = sizeName.endsWith('dark') ? Brightness.dark : Brightness.light;
           final loggedIn = name != 'login';
+          final two = _sharedPages.containsKey(name);
           final api = DemoApi();
+          final second = _secondApi();
           final store = FakeCredentialStore(
             session: loggedIn ? const Session(token: 'demo') : null,
           );
           api.session = store.session;
-          final settings = FakeSettingsService()
+          if (two) second.session = store.sessions['a2'] = const Session(token: 'demo');
+          final settings = FakeSettingsService(accounts: two ? _two : null)
             ..sync = SyncSettings(
               kind: SyncTargetKind.calDav,
               calendarId: 'cal',
@@ -106,12 +142,12 @@ void main() {
             );
           final container = ProviderContainer(
             overrides: [
-              apiFactoryProvider.overrideWithValue((_) => api),
+              apiFactoryProvider.overrideWithValue((id) => id == 'a2' ? second : api),
               credentialStoreProvider.overrideWithValue(store),
               settingsServiceProvider.overrideWithValue(settings),
               cacheServiceProvider.overrideWithValue(FakeCacheService()),
               syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-              syncTargetFactoryProvider.overrideWithValue((_) async => null),
+              syncTargetFactoryProvider.overrideWithValue((_, _) async => null),
               syncLockProvider.overrideWithValue(noSyncLock),
             ],
           );

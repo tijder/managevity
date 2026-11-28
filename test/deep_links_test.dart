@@ -71,7 +71,7 @@ void main() {
         ),
         cacheServiceProvider.overrideWithValue(FakeCacheService()),
         syncIndexStoreProvider.overrideWithValue(MemorySyncIndexStore()),
-        syncTargetFactoryProvider.overrideWithValue((_) async => null),
+        syncTargetFactoryProvider.overrideWithValue((_, _) async => null),
         syncLockProvider.overrideWithValue(noSyncLock),
         openExternalProvider.overrideWithValue((uri) async {
           opened?.add(uri);

@@ -7,10 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account.dart';
 import '../models/lesson.dart';
 import '../providers/lessons_provider.dart';
+import '../providers/session_provider.dart';
 import '../router/app_router.dart';
 import '../utils/dates.dart';
+import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/lesson_card.dart';
@@ -33,6 +36,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   late DateTime _day = dayOf(clock.now());
   String? _activity;
   bool _showEarlier = false;
+
+  /// Which location's schedule, when the accounts go to more than one; null is the first.
+  int? _location;
 
   void _select(DateTime day) => setState(() {
     _day = day;
@@ -72,16 +78,38 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final today = dayOf(clock.now());
     // A day that has passed has no button any more; without this nothing would be selected.
     if (_day.isBefore(today)) _day = today;
-    final lessons = ref.watch(scheduleProvider(_day));
+    final session = ref.watch(sessionProvider).value;
+    final locations = ref.watch(locationsInUseProvider);
+    // Between signing out and the sign-in screen taking over there is nobody to show.
+    if (locations.isEmpty) return const Scaffold();
+    final locationId = locations.any((l) => l.id == _location) ? _location! : locations.first.id;
+    final lessons = ref.watch(scheduleProvider((locationId, _day)));
+    // With several accounts a card says whose booking it is. The schedule only knows that
+    // for the account it was fetched through; the others' come from their own lists.
+    final multiple = session?.multiple ?? false;
+    final fetchedBy = ref.watch(locationAccountProvider(locationId));
+    final bookings = multiple
+        ? ref.watch(bookingsAtProvider(locationId))
+        : const <int, Map<String, BookingStatus>>{};
+    SharedLesson shared(Lesson lesson) =>
+        shareLesson(lesson, locationId: locationId, fetchedBy: fetchedBy, bookings: bookings);
+    List<Account> owners(SharedLesson lesson) => [
+      if (multiple)
+        for (final a in session!.accounts)
+          if (lesson.bookings[a.id]?.isMine ?? false) a,
+    ];
     // What most visits are for: when do I have to be there? Only from a list that loaded;
     // while it loads or when it fails, the schedule simply starts at the top.
     final next = ref
-        .watch(bookedLessonsProvider)
+        .watch(allBookedLessonsProvider)
         .value
-        ?.where((l) => l.bookingStatus.isMine && !l.hasStarted)
-        .fold<Lesson?>(null, (a, b) => a == null || b.startUtc.isBefore(a.startUtc) ? b : a);
+        ?.where((l) => l.isMine && !l.lesson.hasStarted)
+        .fold<SharedLesson?>(
+          null,
+          (a, b) => a == null || b.lesson.startUtc.isBefore(a.lesson.startUtc) ? b : a,
+        );
 
-    Future<void> refresh() => refreshSchedule(ref, _day);
+    Future<void> refresh() => refreshSchedule(ref, locationId, _day);
 
     return Scaffold(
       appBar: AppBar(
@@ -130,82 +158,131 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           ),
         ),
       ),
-      body: Refreshable(
-        onRefresh: refresh,
-        child: AsyncView(
-          value: lessons,
-          placeholder: placeholderLessons,
-          onRetry: () => unawaited(refreshSchedule(ref, _day).then((_) {}, onError: (_) {})),
-          builder: (all) {
-            final activities = {for (final l in all) ?l.activity}.toList()..sort();
-            final activity = activities.contains(_activity) ? _activity : null;
-            // What has already started is of no use for booking and would otherwise be the
-            // first thing on screen all evening: folded away behind a button.
-            final earlier = <Lesson>[], upcoming = <Lesson>[];
-            for (final l in all) {
-              if (activity != null && l.activity != activity) continue;
-              (l.hasStarted ? earlier : upcoming).add(l);
-            }
-            if (all.isEmpty) return EmptyView(l10n.scheduleEmpty);
-            Widget cards(List<Lesson> lessons) => CardGrid(
-              children: [
-                for (final lesson in lessons)
-                  LessonCard(lesson: lesson, onTap: () => openLesson(context, ref, lesson)),
-              ],
-            );
-            return ResponsiveListView(
-              maxWidth: 1200,
-              children: [
-                if (_day == today && next != null)
-                  _NextLesson(
-                    lesson: next,
-                    today: today,
-                    onTap: () => openLesson(context, ref, next),
-                  ),
-                if (activities.length > 1)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
+      body: Column(
+        children: [
+          // Outside the list: a location whose schedule fails to load can still be left.
+          if (locations.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final location in locations)
+                      ChoiceChip(
+                        avatar: const Icon(Icons.place_outlined, size: 18),
+                        showCheckmark: false,
+                        label: Text(location.name),
+                        selected: location.id == locationId,
+                        onSelected: (_) => setState(() {
+                          _location = location.id;
+                          _activity = null;
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(child: _body(lessons, refresh, locationId, today, next, shared, owners)),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(
+    AsyncValue<List<Lesson>> lessons,
+    Future<void> Function() refresh,
+    int locationId,
+    DateTime today,
+    SharedLesson? next,
+    SharedLesson Function(Lesson) shared,
+    List<Account> Function(SharedLesson) owners,
+  ) {
+    final l10n = context.l10n;
+    return Refreshable(
+      onRefresh: refresh,
+      child: AsyncView(
+        value: lessons,
+        placeholder: placeholderLessons,
+        onRetry: () =>
+            unawaited(refreshSchedule(ref, locationId, _day).then((_) {}, onError: (_) {})),
+        builder: (all) {
+          final activities = {for (final l in all) ?l.activity}.toList()..sort();
+          final activity = activities.contains(_activity) ? _activity : null;
+          // What has already started is of no use for booking and would otherwise be the
+          // first thing on screen all evening: folded away behind a button.
+          final earlier = <Lesson>[], upcoming = <Lesson>[];
+          for (final l in all) {
+            if (activity != null && l.activity != activity) continue;
+            (l.hasStarted ? earlier : upcoming).add(l);
+          }
+          if (all.isEmpty) return EmptyView(l10n.scheduleEmpty);
+          Widget cards(List<Lesson> lessons) => CardGrid(
+            children: [
+              for (final lesson in lessons.map(shared))
+                LessonCard(
+                  // One account: the lesson as the server sent it. Several: booked as
+                  // soon as anyone is, with whose it is underneath.
+                  lesson: owners(lesson).isEmpty ? lesson.lesson : lesson.shown,
+                  owners: owners(lesson),
+                  onTap: () => openLesson(context, ref, lesson),
+                ),
+            ],
+          );
+          return ResponsiveListView(
+            maxWidth: 1200,
+            children: [
+              if (_day == today && next != null)
+                _NextLesson(
+                  lesson: next.shown,
+                  owners: owners(next),
+                  today: today,
+                  onTap: () => openLesson(context, ref, next),
+                ),
+              if (activities.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      FilterChip(
+                        label: Text(l10n.scheduleFilterAll),
+                        selected: activity == null,
+                        onSelected: (_) => setState(() => _activity = null),
+                      ),
+                      for (final a in activities)
                         FilterChip(
-                          label: Text(l10n.scheduleFilterAll),
-                          selected: activity == null,
-                          onSelected: (_) => setState(() => _activity = null),
+                          label: Text(a),
+                          selected: a == activity,
+                          onSelected: (_) => setState(() => _activity = a),
                         ),
-                        for (final a in activities)
-                          FilterChip(
-                            label: Text(a),
-                            selected: a == activity,
-                            onSelected: (_) => setState(() => _activity = a),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                if (earlier.isNotEmpty)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _showEarlier = !_showEarlier),
-                      icon: Icon(_showEarlier ? Icons.expand_less : Icons.expand_more),
-                      label: Text(l10n.scheduleEarlier(earlier.length)),
-                    ),
+                ),
+              if (earlier.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _showEarlier = !_showEarlier),
+                    icon: Icon(_showEarlier ? Icons.expand_less : Icons.expand_more),
+                    label: Text(l10n.scheduleEarlier(earlier.length)),
                   ),
-                if (_showEarlier) cards(earlier),
-                if (upcoming.isEmpty && earlier.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                    child: Text(
-                      l10n.scheduleNoMoreToday,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
+                ),
+              if (_showEarlier) cards(earlier),
+              if (upcoming.isEmpty && earlier.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                  child: Text(
+                    l10n.scheduleNoMoreToday,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
-                cards(upcoming),
-              ],
-            );
-          },
-        ),
+                ),
+              cards(upcoming),
+            ],
+          );
+        },
       ),
     );
   }
@@ -213,9 +290,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
 /// The first lesson you are booked for, above today's schedule.
 class _NextLesson extends StatelessWidget {
-  const _NextLesson({required this.lesson, required this.today, required this.onTap});
+  const _NextLesson({
+    required this.lesson,
+    required this.today,
+    required this.onTap,
+    this.owners = const [],
+  });
 
   final Lesson lesson;
+
+  /// Whose lesson it is, when several accounts are signed in.
+  final List<Account> owners;
   final DateTime today;
   final VoidCallback onTap;
 
@@ -227,7 +312,11 @@ class _NextLesson extends StatelessWidget {
     final day = dayOf(lesson.start) == today
         ? l10n.today
         : DateFormat.MMMEd(locale).format(lesson.start);
-    final where = [lesson.room, if (lesson.bookingStatus.isWaitingList) l10n.lessonWaitingList];
+    final where = [
+      lesson.room,
+      if (lesson.bookingStatus.isWaitingList) l10n.lessonWaitingList,
+      for (final owner in owners) accountLabel(l10n, owner),
+    ];
     return Card(
       color: scheme.secondaryContainer,
       clipBehavior: Clip.antiAlias,

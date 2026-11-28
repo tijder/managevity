@@ -6,6 +6,7 @@ import '../models/session.dart';
 import '../services/credential_store.dart';
 import '../services/sportivity_api.dart';
 import 'services.dart';
+import 'sync_provider.dart';
 
 /// Who is signed in. Several accounts can be at once; lessons are shown for all of them
 /// together, and the personal pages (profile, invoices, …) for the [selected] one.
@@ -244,7 +245,7 @@ class SessionNotifier extends AsyncNotifier<SessionState> {
     // does the index, in case the same person comes back to the same calendar.
     await ref.read(settingsServiceProvider).retireAccount(id, target.user);
     await store.clearCalDav(id);
-    // (The sync provider follows the selected account and so picks this up by itself.)
+    ref.invalidate(syncProvider(id));
     await _save(next);
   }
 }
