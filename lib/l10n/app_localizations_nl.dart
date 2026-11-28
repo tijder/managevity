@@ -38,7 +38,8 @@ class AppLocalizationsNl extends AppLocalizations {
       'Bewaart je wachtwoord in de sleutelbos van dit apparaat, zodat een verlopen sessie vanzelf wordt vernieuwd.';
 
   @override
-  String get loginRememberWeb => 'In de browser wordt je wachtwoord nooit bewaard.';
+  String get loginRememberWeb =>
+      'Bewaart je wachtwoord versleuteld in deze browser, zodat je ingelogd blijft. Laat dit uit op een computer die je deelt.';
 
   @override
   String get loginButton => 'Inloggen';
@@ -629,7 +630,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get aboutFeaturePrivacyBody =>
-      'Geen advertenties, geen analytics, geen tracking en geen eigen server: de app praat alleen met de Sportivity-server van je sportschool en, als je dat aanzet, met je eigen agenda. Betalen gebeurt in je browser, op de betaalpagina van je sportschool. Je wachtwoord staat in de sleutelbos van je apparaat en wordt nooit in een browser bewaard. De broncode is openbaar en door iedereen na te kijken.';
+      'Geen advertenties, geen analytics, geen tracking en geen eigen server: de app praat alleen met de Sportivity-server van je sportschool en, als je dat aanzet, met je eigen agenda. Betalen gebeurt in je browser, op de betaalpagina van je sportschool. Je wachtwoord staat in de sleutelbos van je apparaat; een browser bewaart het alleen als je daarom vraagt, en dan versleuteld. De broncode is openbaar en door iedereen na te kijken.';
 
   @override
   String get aboutFeatureCalendarTitle => 'Synchroniseert met je agenda';

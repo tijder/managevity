@@ -64,7 +64,10 @@ podman run --rm -p 8080:8080 ghcr.io/<owner>/managevity:latest
 
 The proxy only knows these fixed upstreams and never forwards to a host taken from the
 request. The image runs as non-root on port 8080 and has `/healthz`. In the browser your
-password is never stored.
+password is only kept when you tick "remember" at sign-in, and then encrypted with a key the
+browser will not hand out (WebCrypto, non-extractable). That keeps it out of storage dumps;
+it does not stop script running in the page itself, which is what the Content-Security-Policy
+is for.
 
 ## Developer information
 

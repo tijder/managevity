@@ -38,7 +38,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stores your password in this device\'s keychain so an expired session renews itself.';
 
   @override
-  String get loginRememberWeb => 'Your password is never stored in the browser.';
+  String get loginRememberWeb =>
+      'Keeps your password in this browser, encrypted, so you stay signed in. Leave this off on a computer you share.';
 
   @override
   String get loginButton => 'Sign in';
@@ -629,7 +630,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutFeaturePrivacyBody =>
-      'No ads, no analytics, no tracking, and no server of our own: the app talks only to your gym\'s Sportivity server and, if you turn it on, to your own calendar. Paying happens in your browser, on your gym\'s payment page. Your password is kept in your device\'s keychain and is never stored in a browser. The source code is open for anyone to check.';
+      'No ads, no analytics, no tracking, and no server of our own: the app talks only to your gym\'s Sportivity server and, if you turn it on, to your own calendar. Paying happens in your browser, on your gym\'s payment page. Your password is kept in your device\'s keychain; a browser only keeps it if you ask it to, and then encrypted. The source code is open for anyone to check.';
 
   @override
   String get aboutFeatureCalendarTitle => 'Syncs to your calendar';
