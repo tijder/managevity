@@ -68,10 +68,15 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="manifest" href="manifest.json">
 
+  <!-- Before the first paint, and a file rather than inline: the Content-Security-Policy
+       allows no inline scripts. -->
+  <script src="loading.js"></script>
+
   <style>
     /* The static text below is what a crawler, a link preview or a browser without
-       JavaScript sees; Flutter paints to a canvas, which none of them can read. It doubles
-       as the loading screen. */
+       JavaScript sees; Flutter paints to a canvas, which none of them can read. With
+       JavaScript only the name and "Loading…" are shown (the `.js` rules further down):
+       the full text looks like the About page, and flashed by before the login screen. */
     #static-content {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.55;
@@ -80,6 +85,10 @@
     #static-content h1 { color: #2E7D6B; margin-bottom: .25rem; }
     #static-content h2 { margin-top: 1.75rem; font-size: 1.15rem; }
     #static-content .muted { color: #5a6663; font-size: .9rem; }
+    #static-content .loading { display: none; }
+    .js #static-content { text-align: center; padding-top: 30vh; }
+    .js #static-content > * { display: none; }
+    .js #static-content > h1, .js #static-content > .loading { display: block; }
     @media (prefers-color-scheme: dark) {
       body { background: #101413; }
       #static-content { color: #e1e5e3; }
@@ -133,7 +142,8 @@
 
     <p class="muted">Managevity is unofficial: it is not affiliated with or endorsed by
       b.o.s.s. or Sportivity. Free software under the GPL-3.0 licence.</p>
-    <p class="muted"><a href="about">About this app</a> · Loading the app…</p>
+    <p class="muted"><a href="about">About this app</a></p>
+    <p class="muted loading">Loading…</p>
     <noscript><p><strong>This app needs JavaScript to run.</strong></p></noscript>
   </main>
 

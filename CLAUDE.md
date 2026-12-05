@@ -166,8 +166,10 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
 - **Public pages and SEO**: `/about` (`screens/about_screen.dart`) has no guard and is linked
   from the login screen. Flutter paints to a canvas that crawlers cannot read, so
   `web/index.html` carries the description, Open Graph/Twitter tags, JSON-LD
-  (`SoftwareApplication`) and a static text block (`#static-content`) that doubles as the
-  loading screen and is removed on `flutter-first-frame`. Keep its claims in step with the
+  (`SoftwareApplication`) and a static text block (`#static-content`) that is removed on
+  `flutter-first-frame`. With JavaScript, `web/loading.js` shrinks it to a plain loading
+  screen (name + "Loading…"), so the text does not flash by like an About page before the
+  login screen; without JavaScript it is shown in full. Keep its claims in step with the
   About screen and with reality (no tracking, no own server). URLs in the head are relative:
   the app does not know its host, so there is no canonical link or sitemap.
 - **No automatic retries**: the `ProviderContainer` in `main.dart` and in the background task
@@ -223,7 +225,7 @@ Sportivity, and `/remote.php/dav/` → `NEXTCLOUD_UPSTREAM` when that is set (sa
 Nextcloud, so DAV hrefs stay correct). `/api/` is rate-limited per client address (`API_RATE`/`API_BURST`, 429 rather than 503: the
 app reads 503 as "offline"). A Content-Security-Policy allows only this origin plus
 `fonts.gstatic.com` (Flutter's fallback fonts); that is why `web/index.html` has no inline
-script (`web/first_frame.js`) and the web build gets `--csp`. `.mjs` needs its own
+script (`web/first_frame.js`, `web/loading.js`) and the web build gets `--csp`. `.mjs` needs its own
 `location`: nginx's mime.types does not know it, and the wasm build starts from
 `main.dart.mjs`. Check a change here in a real Chromium with WebGL — without it the browser
 quietly takes the JavaScript build and the wasm path goes untested.
