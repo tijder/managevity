@@ -37,14 +37,14 @@ dependencies:
   web: ^1.1.2
   image_picker: ^1.2.4
   cupertino_ui: ^1.1.7
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
   auto_route_generator: ^10.6.0
-  build_runner: ^2.16.1
+  build_runner: ^2.16.2
   flutter_launcher_icons: ^0.14.4
 
 # Source: assets/icon/icon.svg (own design). After a change:
