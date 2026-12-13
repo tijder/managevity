@@ -12,8 +12,11 @@ import '../widgets/placeholders.dart';
 
 /// The gym's contact details or house rules.
 @RoutePage()
-class InfoScreen extends ConsumerWidget {
+class InfoScreen extends ConsumerWidget implements AutoRouteWrapper {
   const InfoScreen({super.key, @QueryParam('rules') this.rules = false});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   final bool rules;
 

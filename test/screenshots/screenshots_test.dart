@@ -79,7 +79,7 @@ const _sharedPages = {
   'two-more': '/more',
   'two-lesson': '/lesson/11',
   'two-lesson-booked': '/lesson/7',
-  'two-accounts': '/accounts',
+  'two-invoices': '/invoices',
 };
 
 const _downtown = Location(id: 7, name: 'Downtown');

@@ -6,7 +6,6 @@ import '../models/lesson.dart';
 import '../providers/lessons_provider.dart';
 import '../providers/session_provider.dart';
 import '../screens/about_screen.dart';
-import '../screens/accounts_screen.dart';
 import '../screens/busy_screen.dart';
 import '../screens/favourites_screen.dart';
 import '../screens/guests_screen.dart';
@@ -53,7 +52,6 @@ class AppRouter extends RootStackRouter {
         ],
       ),
       AutoRoute(path: '/lesson/:id', page: LessonDetailRoute.page, guards: [guard]),
-      AutoRoute(path: '/accounts', page: AccountsRoute.page, guards: [guard]),
       AutoRoute(path: '/sync', page: SyncSettingsRoute.page, guards: [guard]),
       AutoRoute(path: '/favourites', page: FavouritesRoute.page, guards: [guard]),
       AutoRoute(path: '/news', page: NewsRoute.page, guards: [guard]),

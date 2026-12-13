@@ -128,6 +128,12 @@ class FakeSportivityApi extends SportivityApi {
     return null;
   }
 
+  Customer customer = const Customer(
+    fullName: 'Test Person',
+    country: 'Netherlands',
+    language: 'nl_NL',
+  );
+
   String? contactHtml =
       '<p>Example Sports Centre</p><p>Station Road 12<br>1234 AB Exampleton</p><p>Tel. 010-0000000</p>';
 
@@ -135,11 +141,8 @@ class FakeSportivityApi extends SportivityApi {
   Future<String?> contactInformationHtml(int locationId) async => contactHtml;
 
   @override
-  Future<UserContent> userContent({int? locationId}) async => const UserContent(
-    customer: Customer(fullName: 'Test Person', country: 'Netherlands', language: 'nl_NL'),
-    latitude: 52.1,
-    longitude: 5.2,
-  );
+  Future<UserContent> userContent({int? locationId}) async =>
+      UserContent(customer: customer, latitude: 52.1, longitude: 5.2);
 
   @override
   Future<Lesson> lesson(int lessonId) async {

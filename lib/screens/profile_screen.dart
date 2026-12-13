@@ -16,8 +16,11 @@ import '../widgets/responsive.dart';
 import '../widgets/placeholders.dart';
 
 @RoutePage()
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerWidget implements AutoRouteWrapper {
   const ProfileScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
@@ -133,7 +136,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final canLookUp =
         ref
             .watch(countriesProvider)
-            .value
+            .fresh
             ?.any((country) => country.name == c.country && country.automaticAddress) ??
         false;
     Widget field(TextEditingController controller, String label, {TextInputType? type}) => Padding(
@@ -294,7 +297,7 @@ class _GymSettingsState extends ConsumerState<_GymSettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final optIn = _optIn ?? ref.watch(optInProvider).value;
+    final optIn = _optIn ?? ref.watch(optInProvider).fresh;
     final languages = [...gymLanguages, ?(gymLanguages.contains(_language) ? null : _language)];
 
     Widget toggle(String label, bool value, OptInSettings Function(bool) change) => SwitchListTile(

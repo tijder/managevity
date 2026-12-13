@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import '../models/account.dart';
 import '../providers/content_providers.dart';
 import '../providers/services.dart';
 import '../providers/session_provider.dart';
@@ -11,7 +10,7 @@ import '../providers/sync_provider.dart';
 import '../router/app_router.dart';
 import '../widgets/account_chip.dart';
 import '../widgets/confirm_action.dart';
-import '../widgets/customer_avatar.dart';
+import '../widgets/account_picker.dart';
 import '../widgets/responsive.dart';
 
 @RoutePage()
@@ -25,14 +24,12 @@ class MoreScreen extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final session = ref.watch(sessionProvider).value;
     final location = session?.location;
-    final accounts = session?.accounts ?? const <Account>[];
     final multiple = session?.multiple ?? false;
-    final customer = ref.watch(userContentProvider).value?.customer;
     final router = context.router.root;
     final buttons = ref.watch(gymButtonsProvider).value ?? const [];
     final logo = ref.watch(gymLogoProvider).value;
-    final selected = session?.selected?.id;
-    final sync = selected == null ? null : ref.watch(syncProvider(selected)).value;
+    final selected = session?.selected;
+    final sync = selected == null ? null : ref.watch(syncProvider(selected.id)).value;
     final syncFailing = sync != null && sync.enabled && sync.lastError != null;
 
     Widget item(IconData icon, String title, PageRouteInfo route, {String? subtitle}) => ListTile(
@@ -60,68 +57,17 @@ class MoreScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.tabMore)),
       body: ResponsiveListView(
         children: [
-          Card(
-            color: scheme.primaryContainer,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => router.push(const ProfileRoute()),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    CustomerAvatar(name: customer?.fullName),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            customer?.fullName ?? l10n.moreProfile,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                            ),
-                          ),
-                          if (location != null)
-                            Text(
-                              location.name,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onPrimaryContainer,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    // Whose profile, membership and invoices the pages below are about.
-                    if (multiple)
-                      PopupMenuButton<String>(
-                        tooltip: l10n.accountSwitch,
-                        icon: Icon(Icons.swap_horiz, color: scheme.onPrimaryContainer),
-                        onSelected: (id) => ref.read(sessionProvider.notifier).select(id),
-                        itemBuilder: (context) => [
-                          for (final account in accounts)
-                            if (account.ready)
-                              PopupMenuItem(
-                                value: account.id,
-                                child: Row(
-                                  children: [
-                                    AccountAvatar(account: account),
-                                    const SizedBox(width: 12),
-                                    Flexible(child: Text(accountLabel(l10n, account))),
-                                    if (account.id == session?.selected?.id) ...[
-                                      const SizedBox(width: 12),
-                                      const Icon(Icons.check, size: 18),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                        ],
-                      ),
-                    Icon(Icons.chevron_right, color: scheme.onPrimaryContainer),
-                  ],
-                ),
+          const AccountPicker(),
+          // Said right under the choice: the tabs with lessons do not follow it, the
+          // pages below do.
+          if (multiple && selected != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Text(
+                l10n.accountsScope(accountLabel(l10n, selected)),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
-          ),
           SectionTitle(l10n.moreSectionLessons),
           group([
             // A sync that fails does so out of sight (after a booking, in the background):
@@ -163,12 +109,8 @@ class MoreScreen extends ConsumerWidget {
           ]),
           SectionTitle(l10n.moreSectionAccount),
           group([
-            item(
-              Icons.switch_account_outlined,
-              l10n.accountsTitle,
-              const AccountsRoute(),
-              subtitle: l10n.accountsCount(accounts.length),
-            ),
+            // With one account the card at the top leads there.
+            if (multiple) item(Icons.badge_outlined, l10n.moreProfile, const ProfileRoute()),
             item(Icons.card_membership, l10n.moreMemberships, const MembershipsRoute()),
             item(Icons.storefront_outlined, l10n.moreOffers, OffersRoute()),
             item(Icons.receipt_long_outlined, l10n.moreInvoices, const InvoicesRoute()),
@@ -177,7 +119,7 @@ class MoreScreen extends ConsumerWidget {
               Icons.place_outlined,
               l10n.moreLocation,
               // Of the account this page is about, not of one that still has to choose.
-              LocationRoute(account: session?.selected?.id),
+              LocationRoute(account: selected?.id),
               subtitle: location?.name,
             ),
           ]),
@@ -192,8 +134,8 @@ class MoreScreen extends ConsumerWidget {
             ListTile(
               leading: Icon(Icons.logout, color: scheme.error),
               title: Text(
-                multiple && session?.selected != null
-                    ? l10n.accountSignOut(accountLabel(l10n, session!.selected!))
+                multiple && selected != null
+                    ? l10n.accountSignOut(accountLabel(l10n, selected))
                     : l10n.moreLogout,
                 style: TextStyle(color: scheme.error),
               ),

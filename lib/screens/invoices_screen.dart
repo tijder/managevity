@@ -20,8 +20,11 @@ import '../widgets/placeholders.dart';
 import '../widgets/refreshable.dart';
 
 @RoutePage()
-class InvoicesScreen extends ConsumerStatefulWidget {
+class InvoicesScreen extends ConsumerStatefulWidget implements AutoRouteWrapper {
   const InvoicesScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -90,7 +93,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> with RefreshAft
     // Under the "Still to be paid" filter too, the chart draws all invoices.
     final all = ref.watch(invoicesProvider(true));
     final shown = _onlyOpen ? open : all;
-    final openIds = {for (final i in open.value ?? const <Invoice>[]) i.id};
+    final openIds = {for (final i in open.fresh ?? const <Invoice>[]) i.id};
 
     Future<void> refresh() async {
       ref.invalidate(invoicesProvider);
@@ -113,7 +116,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> with RefreshAft
           maxWidth: 720,
           children: [
             _Summary(open: open, onPay: _pay),
-            if (all.value case final invoices?) InvoiceChart(invoices: invoices, openIds: openIds),
+            if (all.fresh case final invoices?) InvoiceChart(invoices: invoices, openIds: openIds),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: SizedBox(
@@ -164,7 +167,7 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final invoices = open.value;
+    final invoices = open.fresh;
     if (invoices == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;

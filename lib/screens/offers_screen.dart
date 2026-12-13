@@ -17,8 +17,11 @@ import '../widgets/responsive.dart';
 /// The gym's memberships, or with [upgradeFrom] what that membership can switch to. Only to
 /// look at: taking one out needs a signature and a bank account, and goes through the gym.
 @RoutePage()
-class OffersScreen extends ConsumerWidget {
+class OffersScreen extends ConsumerWidget implements AutoRouteWrapper {
   const OffersScreen({super.key, @QueryParam('upgradeFrom') this.upgradeFrom});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   final int? upgradeFrom;
 

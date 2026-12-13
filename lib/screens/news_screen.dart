@@ -14,8 +14,11 @@ import '../widgets/refreshable.dart';
 
 /// News and notifications have the same shape; [notifications] picks the source.
 @RoutePage()
-class NewsScreen extends ConsumerWidget {
+class NewsScreen extends ConsumerWidget implements AutoRouteWrapper {
   const NewsScreen({super.key, @QueryParam('notifications') this.notifications = false});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   final bool notifications;
 

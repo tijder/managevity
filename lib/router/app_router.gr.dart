@@ -27,22 +27,6 @@ class AboutRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [AccountsScreen]
-class AccountsRoute extends PageRouteInfo<void> {
-  const AccountsRoute({List<PageRouteInfo>? children})
-    : super(AccountsRoute.name, initialChildren: children);
-
-  static const String name = 'AccountsRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const AccountsScreen();
-    },
-  );
-}
-
-/// generated route for
 /// [BusyScreen]
 class BusyRoute extends PageRouteInfo<void> {
   const BusyRoute({List<PageRouteInfo>? children})
@@ -53,7 +37,7 @@ class BusyRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const BusyScreen();
+      return WrappedRoute(child: const BusyScreen());
     },
   );
 }
@@ -69,7 +53,7 @@ class FavouritesRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const FavouritesScreen();
+      return WrappedRoute(child: const FavouritesScreen());
     },
   );
 }
@@ -85,7 +69,7 @@ class GuestsRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const GuestsScreen();
+      return WrappedRoute(child: const GuestsScreen());
     },
   );
 }
@@ -110,7 +94,9 @@ class InfoRoute extends PageRouteInfo<InfoRouteArgs> {
       final args = data.argsAs<InfoRouteArgs>(
         orElse: () => InfoRouteArgs(rules: queryParams.getBool('rules', false)),
       );
-      return InfoScreen(key: args.key, rules: args.rules);
+      return WrappedRoute(
+        child: InfoScreen(key: args.key, rules: args.rules),
+      );
     },
   );
 }
@@ -149,7 +135,7 @@ class InvoicesRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const InvoicesScreen();
+      return WrappedRoute(child: const InvoicesScreen());
     },
   );
 }
@@ -360,7 +346,7 @@ class MembershipsRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const MembershipsScreen();
+      return WrappedRoute(child: const MembershipsScreen());
     },
   );
 }
@@ -422,7 +408,9 @@ class NewsRoute extends PageRouteInfo<NewsRouteArgs> {
           notifications: queryParams.getBool('notifications', false),
         ),
       );
-      return NewsScreen(key: args.key, notifications: args.notifications);
+      return WrappedRoute(
+        child: NewsScreen(key: args.key, notifications: args.notifications),
+      );
     },
   );
 }
@@ -471,7 +459,9 @@ class OffersRoute extends PageRouteInfo<OffersRouteArgs> {
         orElse: () =>
             OffersRouteArgs(upgradeFrom: queryParams.optInt('upgradeFrom')),
       );
-      return OffersScreen(key: args.key, upgradeFrom: args.upgradeFrom);
+      return WrappedRoute(
+        child: OffersScreen(key: args.key, upgradeFrom: args.upgradeFrom),
+      );
     },
   );
 }
@@ -510,7 +500,7 @@ class ProfileRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const ProfileScreen();
+      return WrappedRoute(child: const ProfileScreen());
     },
   );
 }
@@ -542,7 +532,7 @@ class SyncSettingsRoute extends PageRouteInfo<void> {
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const SyncSettingsScreen();
+      return WrappedRoute(child: const SyncSettingsScreen());
     },
   );
 }

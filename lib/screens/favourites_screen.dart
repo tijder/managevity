@@ -15,8 +15,11 @@ import '../widgets/responsive.dart';
 import '../widgets/refreshable.dart';
 
 @RoutePage()
-class FavouritesScreen extends ConsumerWidget {
+class FavouritesScreen extends ConsumerWidget implements AutoRouteWrapper {
   const FavouritesScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

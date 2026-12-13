@@ -1701,29 +1701,17 @@ abstract class AppLocalizations {
   /// **'Taking out this membership, or switching to it, goes through your gym.'**
   String get offerViaGym;
 
-  /// No description provided for @accountsTitle.
+  /// No description provided for @accountsScope.
   ///
   /// In en, this message translates to:
-  /// **'Accounts'**
-  String get accountsTitle;
-
-  /// No description provided for @accountsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Lessons are shown for all accounts together. Profile, membership, invoices and the calendar sync are those of the account you pick here.'**
-  String get accountsHint;
+  /// **'Lessons are shown for everyone together. The pages below are about {name}.'**
+  String accountsScope(String name);
 
   /// No description provided for @accountsAdd.
   ///
   /// In en, this message translates to:
   /// **'Add account'**
   String get accountsAdd;
-
-  /// No description provided for @accountsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 account} other{{count} accounts}}'**
-  String accountsCount(int count);
 
   /// No description provided for @accountNumbered.
   ///

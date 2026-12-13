@@ -921,25 +921,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Taking out this membership, or switching to it, goes through your gym.';
 
   @override
-  String get accountsTitle => 'Accounts';
-
-  @override
-  String get accountsHint =>
-      'Lessons are shown for all accounts together. Profile, membership, invoices and the calendar sync are those of the account you pick here.';
+  String accountsScope(String name) {
+    return 'Lessons are shown for everyone together. The pages below are about $name.';
+  }
 
   @override
   String get accountsAdd => 'Add account';
-
-  @override
-  String accountsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count accounts',
-      one: '1 account',
-    );
-    return '$_temp0';
-  }
 
   @override
   String accountNumbered(int number) {

@@ -19,8 +19,11 @@ import '../widgets/async_view.dart';
 import '../widgets/responsive.dart';
 
 @RoutePage()
-class SyncSettingsScreen extends ConsumerStatefulWidget {
+class SyncSettingsScreen extends ConsumerStatefulWidget implements AutoRouteWrapper {
   const SyncSettingsScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   ConsumerState<SyncSettingsScreen> createState() => _SyncSettingsScreenState();

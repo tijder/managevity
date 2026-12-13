@@ -67,6 +67,16 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
     sync settings) are about the *selected* account: `apiProvider`, `locationIdProvider` and
     `accountIdProvider` point at it, so `content_providers.dart` knows nothing of accounts.
     Anything that combines accounts must use the `…(accountId)` families instead.
+  - **Choosing who** happens in two places and nowhere else: the card at the top of "More"
+    (`widgets/account_picker.dart`: everyone signed in, a tap selects, "Add account" under
+    them; one that is signed out or has no location leads to the screen that fixes it) and
+    the menu in the app bar of every personal page (`AccountAction`), which shows the same
+    page for someone else in place. Such a page implements `AutoRouteWrapper` and wraps
+    itself in `AccountScope`, which rebuilds it from scratch on a switch — a form's text or
+    an id read in `initState` must not move to another member. There is no accounts page.
+  - **After a switch Riverpod still holds the previous account's value** while the new one
+    loads (`isReloading`). `AsyncView` treats that as loading; where a personal page reads
+    a provider directly it uses `.fresh` (`widgets/async_view.dart`), never `.value`.
   - **Tests**: override `apiFactoryProvider` (id → client), never `apiProvider`. The fakes
     keep everything per account; `store.session`, `settings.sync` etc. are the first one's.
   - Storage from before accounts is moved to `a1` at start-up (`services/migration.dart`);

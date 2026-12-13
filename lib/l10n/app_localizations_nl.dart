@@ -921,25 +921,12 @@ class AppLocalizationsNl extends AppLocalizations {
       'Dit abonnement afsluiten, of ernaar overstappen, gaat via je sportschool.';
 
   @override
-  String get accountsTitle => 'Accounts';
-
-  @override
-  String get accountsHint =>
-      'Lessen worden voor alle accounts samen getoond. Profiel, abonnement, facturen en de agenda-sync zijn die van het account dat je hier kiest.';
+  String accountsScope(String name) {
+    return 'Lessen zie je voor iedereen samen. De pagina\'s hieronder gaan over $name.';
+  }
 
   @override
   String get accountsAdd => 'Account toevoegen';
-
-  @override
-  String accountsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count accounts',
-      one: '1 account',
-    );
-    return '$_temp0';
-  }
 
   @override
   String accountNumbered(int number) {

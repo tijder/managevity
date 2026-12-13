@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/content_providers.dart';
+import 'async_view.dart';
 
 /// The customer's ID photo, with the initials if there is no photo (or while it loads).
 class CustomerAvatar extends ConsumerWidget {
@@ -13,7 +14,7 @@ class CustomerAvatar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final photo = ref.watch(customerPhotoProvider).value;
+    final photo = ref.watch(customerPhotoProvider).fresh;
     final initials = (name ?? '')
         .split(' ')
         .where((w) => w.isNotEmpty)

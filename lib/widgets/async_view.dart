@@ -8,12 +8,24 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../l10n/l10n.dart';
 import '../utils/errors.dart';
 
+/// What a provider holds *for what it is asked now*.
+extension FreshValue<T> on AsyncValue<T> {
+  /// The value, unless it was fetched for something that has since changed (another
+  /// account was selected, say) and its replacement is still on its way. Riverpod keeps
+  /// the old value around then; on a personal page that is someone else's data. A refresh
+  /// of the same thing still counts as fresh.
+  T? get fresh => isReloading ? null : value;
+
+  bool get hasFresh => hasValue && !isReloading;
+}
+
 /// Loading / error with a retry button / content, for every screen that leans on a single
 /// provider.
 ///
 /// With a [placeholder], the real layout is drawn as a skeleton while loading, instead of a
 /// spinner: the page is already there and does not jump when the content arrives. During a
-/// refresh the old content simply stays put.
+/// refresh the old content simply stays put; when what the provider depends on changed
+/// (another account), the old content is not the answer any more and loading starts over.
 class AsyncView<T> extends StatefulWidget {
   const AsyncView({
     super.key,
@@ -40,7 +52,7 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
   Timer? _timer;
   bool _showSkeleton = false;
 
-  bool get _waiting => !widget.value.hasValue && !widget.value.hasError;
+  bool get _waiting => !widget.value.hasFresh && !widget.value.hasError;
 
   @override
   void initState() {
@@ -82,7 +94,7 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     child: KeyedSubtree(key: ValueKey(_stage), child: _content(context)),
   );
 
-  String get _stage => widget.value.hasValue
+  String get _stage => widget.value.hasFresh
       ? 'data'
       : widget.value.hasError
       ? 'error'
@@ -94,7 +106,7 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
     final value = widget.value;
     // Content first: an AsyncLoading or AsyncError that *has* a previous value is a
     // refresh, and then what was there beats an empty screen.
-    if (value.hasValue) return widget.builder(value.requireValue);
+    if (value.hasFresh) return widget.builder(value.requireValue);
     if (value.hasError) {
       return ErrorView(message: describeError(context.l10n, value.error!), onRetry: widget.onRetry);
     }

@@ -15,8 +15,11 @@ import '../widgets/placeholders.dart';
 import '../widgets/refreshable.dart';
 
 @RoutePage()
-class BusyScreen extends ConsumerWidget {
+class BusyScreen extends ConsumerWidget implements AutoRouteWrapper {
   const BusyScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -18,8 +18,11 @@ import '../widgets/responsive.dart';
 
 /// "Samen sporten": the guests you bring along, and signing up a new one.
 @RoutePage()
-class GuestsScreen extends ConsumerStatefulWidget {
+class GuestsScreen extends ConsumerStatefulWidget implements AutoRouteWrapper {
   const GuestsScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   ConsumerState<GuestsScreen> createState() => _GuestsScreenState();
@@ -84,7 +87,7 @@ class _GuestsScreenState extends ConsumerState<GuestsScreen> {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final theme = Theme.of(context);
-    final allowance = ref.watch(guestAllowanceProvider).value;
+    final allowance = ref.watch(guestAllowanceProvider).fresh;
     // Unknown (still loading, or the check failed) is not a no: the server decides anyway.
     final allowed = allowance?.allowed ?? true;
 

@@ -24,15 +24,18 @@ import '../widgets/refreshable.dart';
 /// and topping up are offered only where the server allows them, and always ask first.
 /// Taking out or converting a membership is not here: that goes through the gym.
 @RoutePage()
-class MembershipsScreen extends ConsumerWidget {
+class MembershipsScreen extends ConsumerWidget implements AutoRouteWrapper {
   const MembershipsScreen({super.key});
+
+  @override
+  Widget wrappedRoute(BuildContext context) => AccountScope(child: this);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = DateFormat.yMMMd(locale);
-    final addons = ref.watch(addonsProvider).value ?? const [];
+    final addons = ref.watch(addonsProvider).fresh ?? const [];
 
     Future<void> refresh() async {
       ref.invalidate(addonsProvider);
@@ -206,8 +209,8 @@ class _BalanceCardState extends ConsumerState<_BalanceCard> with RefreshAfterPay
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final customer = ref.watch(userContentProvider).value?.customer;
-    final options = ref.watch(creditOptionsProvider).value ?? const [];
+    final customer = ref.watch(userContentProvider).fresh?.customer;
+    final options = ref.watch(creditOptionsProvider).fresh ?? const [];
     final balance = customer?.balance;
     if (balance == null && options.isEmpty) return const SizedBox.shrink();
     return Card(
