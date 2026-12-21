@@ -27,7 +27,7 @@ dependencies:
   qr_flutter: ^4.1.0
   xml: ^7.2.0
   share_plus: ^13.3.1
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   http: ^1.7.0
   flutter_localizations:
     sdk: flutter
@@ -37,7 +37,7 @@ dependencies:
   web: ^1.1.2
   image_picker: ^1.2.4
   cupertino_ui: ^1.1.8
-  material_ui: ^1.13.0
+  material_ui: ^1.14.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
