@@ -158,6 +158,7 @@
   "errorTokenRejected": "Ingelogd, maar de server weigert de sessie.",
   "errorNetwork": "Geen verbinding met de server.",
   "errorServer": "De server gaf een fout ({status}).",
+  "errorUnexpectedAnswer": "De server gaf een antwoord dat deze app niet begrijpt.",
   "errorLessonNotFound": "Les niet gevonden.",
   "errorNoPdf": "Geen PDF ontvangen.",
   "errorCalendarUnavailable": "De agenda is niet beschikbaar.",

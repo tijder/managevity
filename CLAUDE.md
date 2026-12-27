@@ -44,6 +44,17 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
   - `SpotsInt` is the number of people **going**, not the spots free (22-09-2026, 231
     lessons: `Full` exactly when it equals `MaximumParticipants`). `Lesson.participants`
     holds it, `spotsLeft`/`isFull` are derived. Dates go as `yyyy-MM-dd`.
+  - `GetLikedLessons` (27-12-2026) answers with an empty body without `LocationId`, and its
+    rows have **no UTC times**: only `LessonStartTime`/`LessonEndTime` on the gym's clock,
+    and zeros for both counts. `Lesson.tryFromJson` treats a maximum of zero as "no counts"
+    and reads that clock as the device's, corrected by the difference the schedule or the
+    booked lessons showed (`_learnClock`); the demo answers in the same shape. A favourite
+    is one lesson on one day: those that are over are left out (`likedLessonsProvider`).
+    `LikedLesson` is true in the schedule, the booked list and `LessonById` alike;
+  - **an answer that cannot be read is an error, never "nothing"** (`_items`): an empty or
+    non-JSON body, or rows of which none parses, throws `AppError.unexpectedAnswer`; rows
+    dropped next to ones that parse are logged by field name. A list that is simply absent
+    is empty — that is how the server says "none";
   `BookingStatus` in real data: `Gereserveerd` / `Reservering_vast` (booked), `Aangemeld`
   (past lessons: attended), absent (not booked); see `models/lesson.dart`. Still open: the
   waiting-list value (recognised by keyword). `Authorization`: login tries `Bearer` first

@@ -125,13 +125,14 @@ Future<void> main(List<String> args) async {
   await get('OptIn', '/OptIn');
   await get('Invoices', '/Invoices/GetInvoices');
   await get('Invoices_all', '/Invoices/GetInvoices', {'BooleanDefaultFalse': 'true'});
-  await get('LikedLessons', '/Lesson/GetLikedLessons');
   await get('ContactInformation', '/HTML/ContactInformation');
   await get('Requirements', '/HTML/Requirements');
 
   final locationId = _firstLocationId(locations) ?? membershipLocation;
   shapes['_locationIdFound'] = locationId != null;
   if (locationId != null) {
+    // Without a LocationId this answers 200 with an empty body.
+    await get('LikedLessons', '/Lesson/GetLikedLessons', {'LocationId': '$locationId'});
     final now = DateTime.now();
     final end = now.add(const Duration(days: 7));
     // The date format is documented nowhere; try the common ones until one yields lessons.

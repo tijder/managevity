@@ -606,8 +606,14 @@ final lessonProvider = FutureProvider.autoDispose.family<Lesson, AccountLesson>(
   }
 });
 
-/// The favourites of the selected account.
+/// The favourites of the selected account that are still to come. A favourite is one
+/// lesson on one day, and nothing says the server ever drops it: one that is over can no
+/// longer be booked and would only pile up.
 final likedLessonsProvider = FutureProvider.autoDispose<List<Lesson>>((ref) async {
   final api = ref.watch(apiProvider);
-  return api.likedLessons(ref.watch(locationIdProvider));
+  final lessons = await api.likedLessons(ref.watch(locationIdProvider));
+  return [
+    for (final lesson in lessons)
+      if (!lesson.isPast) lesson,
+  ];
 });

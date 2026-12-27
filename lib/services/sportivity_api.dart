@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/customer.dart';
 import '../models/guest_pass.dart';
@@ -337,6 +337,8 @@ class SportivityApi {
     Future<void> ask(int? id) async {
       final body = await _get('Location/GetLocationsOfCompany', {'LocationId': id});
       if (asString(body['Response']) case final text?) said.add(text);
+      // Without a LocationId the server may say nothing at all; the memberships come next.
+      if (body.isEmpty) return;
       for (final l in _items(body, 'Locationss', Location.tryFromJson)) {
         found[l.id] = l;
       }
@@ -385,6 +387,7 @@ class SportivityApi {
       for (final l in _items(body, 'LessonIdsLists', Lesson.tryFromJson)) l.id: l,
       for (final l in _items(body, 'LessonDefinitions', Lesson.tryFromJson)) l.id: l,
     };
+    _learnClock(byId.values);
     return byId.values.toList()..sort((a, b) => a.startUtc.compareTo(b.startUtc));
   }
 
@@ -404,15 +407,33 @@ class SportivityApi {
       'StartDate': _date(from),
       'EndDate': _date(to),
     });
-    return _items(body, 'LessonIdsLists', Lesson.tryFromJson)
+    final lessons = _items(body, 'LessonIdsLists', Lesson.tryFromJson)
       ..sort((a, b) => a.startUtc.compareTo(b.startUtc));
+    _learnClock(lessons);
+    return lessons;
   }
 
+  /// The favourites, soonest first. Their rows have no UTC times, only the gym's clock
+  /// (see [Lesson.tryFromJson]); how far that is from this device's is what the schedule
+  /// and the booked lessons showed earlier ([_learnClock]).
   Future<List<Lesson>> likedLessons(int locationId) async => _items(
     await _get('Lesson/GetLikedLessons', {'LocationId': locationId}),
     'LessonIdsLists',
-    Lesson.tryFromJson,
-  );
+    (json) => Lesson.tryFromJson(json, gymAhead: _gymAhead),
+  )..sort((a, b) => a.startUtc.compareTo(b.startUtc));
+
+  /// How far the gym's clock is ahead of this device's: zero until a list that carries
+  /// both the UTC time and the gym's has said otherwise.
+  var _gymAhead = Duration.zero;
+
+  void _learnClock(Iterable<Lesson> lessons) {
+    for (final lesson in lessons) {
+      if (lesson.gymAhead case final ahead?) {
+        _gymAhead = ahead;
+        return;
+      }
+    }
+  }
 
   /// [buy] charges for a single lesson and is therefore off by default. Without [buy] a
   /// paid lesson comes back as `needsPayment`, so that the UI can show the amount first.
@@ -439,14 +460,14 @@ class SportivityApi {
     return BookingResult(success: asBool(body['Succes']), message: asString(body['Response']));
   }
 
-  Future<bool> likeLesson(int lessonId, int locationId, {required bool like}) async {
-    final body = await _send(
+  /// Throws when the server refuses, with what it said.
+  Future<void> likeLesson(int lessonId, int locationId, {required bool like}) async => _outcome(
+    await _send(
       'POST',
       'Lesson/LikeLesson',
       data: {'LessonId': lessonId, 'LocationId': '$locationId', 'LikeBool': like},
-    );
-    return asBool(body['Succes']);
-  }
+    ),
+  );
 
   // ── Other ─────────────────────────────────────────────────────────────────
 
@@ -791,8 +812,28 @@ class SportivityApi {
     return const {};
   }
 
-  List<T> _items<T extends Object>(Json body, String key, T? Function(Json) parse) =>
-      asList(body[key]).map(parse).nonNulls.toList();
+  /// The rows under [key]. A list that is not there is an empty list, but an answer that
+  /// cannot be read is an error and never "nothing": a body without anything in it (empty,
+  /// or not JSON — what the server sends when a parameter is missing), or rows of which
+  /// not one is understood. Rows that are dropped are logged, by field name only.
+  List<T> _items<T extends Object>(Json body, String key, T? Function(Json) parse) {
+    if (body.isEmpty) throw const SportivityException(AppError.unexpectedAnswer);
+    final rows = asList(body[key]);
+    final items = <T>[];
+    Json? dropped;
+    for (final row in rows) {
+      final item = parse(row);
+      item == null ? dropped ??= row : items.add(item);
+    }
+    if (dropped != null) {
+      debugPrint(
+        '[api] $key: ${rows.length - items.length} of ${rows.length} rows not understood '
+        '(fields: ${dropped.keys.join(', ')})',
+      );
+      if (items.isEmpty) throw const SportivityException(AppError.unexpectedAnswer);
+    }
+    return items;
+  }
 
   /// The date format of StartDate/EndDate/Date is not in the spec. The probe (22-09-2026)
   /// got lessons with `yyyy-MM-dd` (and ISO 8601); `dd-MM-yyyy` and epoch millis gave 400.

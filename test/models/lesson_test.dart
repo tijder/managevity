@@ -7,6 +7,27 @@ void main() {
     expect(Lesson.tryFromJson({'_id': 1, 'UTCStartTime': 'not a date', 'UTCEndTime': ''}), isNull);
   });
 
+  test('a favourite has only the gym\'s clock and no counts', () {
+    // The shape of Lesson/GetLikedLessons on the real server.
+    final lesson = Lesson.tryFromJson({
+      '_id': 7,
+      'Description': 'Circuit',
+      'BookingStatus': 'Gereserveerd',
+      'LikedLesson': true,
+      'SpotsInt': 0,
+      'MaximumParticipants': 0,
+      'LessonStartTime': '2026-11-18 19:00:00',
+      'LessonEndTime': '2026-11-18 20:00:00',
+    })!;
+    expect(lesson.start, DateTime(2026, 11, 18, 19));
+    expect(lesson.startUtc, DateTime(2026, 11, 18, 19).toUtc());
+    expect(lesson.endUtc, DateTime(2026, 11, 18, 20).toUtc());
+    expect(lesson.liked, isTrue);
+    expect(lesson.participants, isNull);
+    expect(lesson.spotsLeft, isNull);
+    expect(lesson.isFull, isFalse);
+  });
+
   test('numbers as strings and empty strings are tolerated', () {
     final lesson = Lesson.tryFromJson({
       'LessonId': '12',

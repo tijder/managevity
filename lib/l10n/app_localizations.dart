@@ -1029,6 +1029,12 @@ abstract class AppLocalizations {
   /// **'No connection to the server.'**
   String get errorNetwork;
 
+  /// No description provided for @errorUnexpectedAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server gave an answer this app does not understand.'**
+  String get errorUnexpectedAnswer;
+
   /// No description provided for @errorServer.
   ///
   /// In en, this message translates to:

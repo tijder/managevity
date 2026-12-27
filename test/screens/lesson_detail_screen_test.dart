@@ -52,11 +52,10 @@ class _LikingApi extends FakeSportivityApi {
   var gate = Completer<void>();
 
   @override
-  Future<bool> likeLesson(int lessonId, int locationId, {required bool like}) async {
+  Future<void> likeLesson(int lessonId, int locationId, {required bool like}) async {
     likes.add(like);
     await gate.future;
     lessons = [for (final l in lessons) l.id == lessonId ? l.copyWith(liked: like) : l];
-    return true;
   }
 }
 

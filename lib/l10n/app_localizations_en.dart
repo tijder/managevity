@@ -531,6 +531,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorNetwork => 'No connection to the server.';
 
   @override
+  String get errorUnexpectedAnswer => 'The server gave an answer this app does not understand.';
+
+  @override
   String errorServer(int status) {
     return 'The server returned an error ($status).';
   }

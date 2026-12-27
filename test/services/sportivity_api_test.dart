@@ -300,4 +300,90 @@ void main() {
       );
     });
   });
+
+  group('answers that cannot be read', () {
+    Map<String, Object?> liked(int id) => {
+      '_id': id,
+      'Description': 'Circuit',
+      'LessonStartTime': '2026-11-18 19:00:00',
+      'LessonEndTime': '2026-11-18 20:00:00',
+      'SpotsInt': 0,
+      'MaximumParticipants': 0,
+    };
+
+    test('an empty body is an error, not an empty list', () async {
+      final (api, _) = build((o, body) => ResponseBody.fromString('', 200));
+      api.session = const Session(token: 't');
+      expect(
+        api.likedLessons(1),
+        throwsA(
+          isA<SportivityException>().having((e) => e.code, 'code', AppError.unexpectedAnswer),
+        ),
+      );
+    });
+
+    test('rows of which none is understood are an error; a list that is absent is empty', () async {
+      var rows = <Object>[
+        {'Description': 'no id, no times'},
+      ];
+      final (api, _) = build((o, body) => json({'Response': 'Succes', 'LessonIdsLists': rows}));
+      api.session = const Session(token: 't');
+      await expectLater(
+        api.likedLessons(1),
+        throwsA(
+          isA<SportivityException>().having((e) => e.code, 'code', AppError.unexpectedAnswer),
+        ),
+      );
+      // One row that is understood: the other is dropped (and logged), the list stands.
+      rows = [...rows, liked(7)];
+      expect((await api.likedLessons(1)).map((l) => l.id), [7]);
+
+      final (empty, _) = build((o, body) => json({'Response': 'Succes'}));
+      empty.session = const Session(token: 't');
+      expect(await empty.likedLessons(1), isEmpty);
+    });
+
+    test('a favourite is on the gym\'s clock, as the schedule showed it to be', () async {
+      // A gym two hours ahead of this device: 19:00 on the wall there is 17:00 here.
+      final start = DateTime(2026, 12, 29, 17);
+      String wall(DateTime d) => d.toIso8601String().substring(0, 19).replaceFirst('T', ' ');
+      final (api, _) = build(
+        (o, body) => o.path == 'Lesson/GetIds'
+            ? json({
+                'Response': 'Succes',
+                'LessonDefinitions': [
+                  {
+                    '_id': 1,
+                    'UTCStartTime': start.toUtc().toIso8601String(),
+                    'UTCEndTime': start.add(const Duration(hours: 1)).toUtc().toIso8601String(),
+                    'LessonStartTime': wall(start.add(const Duration(hours: 2))),
+                    'LessonEndTime': wall(start.add(const Duration(hours: 3))),
+                  },
+                ],
+              })
+            : json({
+                'Response': 'Succes',
+                'LessonIdsLists': [liked(7)],
+              }),
+      );
+      api.session = const Session(token: 't');
+      // Before anything said otherwise the gym's clock is taken to be this device's.
+      expect((await api.likedLessons(1)).single.startUtc, DateTime(2026, 11, 18, 19).toUtc());
+      await api.schedule(1, DateTime(2026, 12, 29), DateTime(2026, 12, 29));
+      final lesson = (await api.likedLessons(1)).single;
+      expect(lesson.startUtc, DateTime(2026, 11, 18, 17).toUtc());
+      expect(lesson.start, DateTime(2026, 11, 18, 19));
+    });
+
+    test('a favourite the server refuses is an error with what it said', () async {
+      final (api, _) = build((o, body) => json({'Succes': false, 'Response': 'Niet toegestaan'}));
+      api.session = const Session(token: 't');
+      expect(
+        api.likeLesson(7, 1, like: true),
+        throwsA(
+          isA<SportivityException>().having((e) => e.serverMessage, 'message', 'Niet toegestaan'),
+        ),
+      );
+    });
+  });
 }

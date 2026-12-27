@@ -190,7 +190,7 @@ class DemoServer implements HttpClientAdapter {
       ('GET', 'Lesson/GetCustomerLessons') => _customerLessons(query),
       ('GET', 'Lesson/GetLikedLessons') => {
         'Response': 'OK',
-        'LessonIdsLists': [for (final id in _liked) ?_lessonById(id, thin: true)],
+        'LessonIdsLists': [for (final id in _liked) ?_likedLesson(id)],
       },
       ('GET', 'Lesson/LessonById') =>
         _lessonById(lessonId ?? -1) ?? {'Response': 'Lesson not found'},
@@ -298,6 +298,24 @@ class DemoServer implements HttpClientAdapter {
       DateTime.utc(day.year, day.month, day.day).difference(DateTime.utc(2024)).inDays;
 
   int _lessonId(DateTime day, int slot) => _dayNumber(day) * 10 + slot;
+
+  /// A favourite as the real server lists it: the gym's clock only, no UTC times, and
+  /// zeros where the counts would be.
+  Map<String, Object?>? _likedLesson(int id) {
+    final lesson = _lessonById(id, thin: true);
+    if (lesson == null) return null;
+    String wall(Object? utc) =>
+        DateTime.parse('$utc').toLocal().toIso8601String().substring(0, 19).replaceFirst('T', ' ');
+    return {
+      ...lesson,
+      'LessonStartTime': wall(lesson['UTCStartTime']),
+      'LessonEndTime': wall(lesson['UTCEndTime']),
+      'SpotsInt': 0,
+      'MaximumParticipants': 0,
+    }..removeWhere(
+      (key, _) => const {'UTCStartTime', 'UTCEndTime', 'LessonId', 'LocationID'}.contains(key),
+    );
+  }
 
   Map<String, Object?>? _lessonById(int id, {bool thin = false}) {
     final slot = id % 10;

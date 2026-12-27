@@ -96,6 +96,19 @@ class Lesson {
     return offset.inMinutes.abs() <= 14 * 60 && offset.inSeconds % 900 == 0 ? wall : null;
   }
 
+  /// The instant of a time on the gym's clock, which is [gymAhead] ahead of this device's.
+  static DateTime? _instant(Object? value, Duration gymAhead) =>
+      asDateTime(value)?.toUtc().subtract(gymAhead);
+
+  /// How far the gym's clock is ahead of this device's at the start of the lesson; null
+  /// when the server did not say what the gym's clock reads.
+  Duration? get gymAhead {
+    final gym = gymStart;
+    if (gym == null) return null;
+    DateTime flat(DateTime d) => DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
+    return flat(gym).difference(flat(startUtc.toLocal()));
+  }
+
   static String _wallText(DateTime d) {
     String p(int v) => v.toString().padLeft(2, '0');
     return '${d.year}-${p(d.month)}-${p(d.day)} ${p(d.hour)}:${p(d.minute)}:${p(d.second)}';
@@ -115,11 +128,25 @@ class Lesson {
   bool get isFull => full || spotsLeft == 0;
 
   /// Null if the JSON is not a usable lesson (no id or no times).
-  static Lesson? tryFromJson(Json json) {
+  ///
+  /// The favourites (`GetLikedLessons`, seen 27-12-2026) carry no UTC times, only the
+  /// gym's clock, and zeros for the counts. The instant is then taken as if the gym's clock
+  /// were this device's: right unless someone is in another time zone than their gym.
+  ///
+  /// [gymAhead] is how far the gym's clock is ahead of this device's, when that is known
+  /// from another list (see [Lesson.gymAhead]).
+  static Lesson? tryFromJson(Json json, {Duration gymAhead = Duration.zero}) {
     final id = asInt(json['LessonId']) ?? asInt(json['_id']);
-    final start = asDateTime(json['UTCStartTime'], assumeUtc: true);
-    final end = asDateTime(json['UTCEndTime'], assumeUtc: true);
+    final start =
+        asDateTime(json['UTCStartTime'], assumeUtc: true) ??
+        _instant(json['LessonStartTime'], gymAhead);
+    final end =
+        asDateTime(json['UTCEndTime'], assumeUtc: true) ??
+        _instant(json['LessonEndTime'], gymAhead);
     if (id == null || start == null || end == null) return null;
+    // A lesson for nobody does not exist: a maximum of zero means the list left the counts out.
+    final maximum = asInt(json['MaximumParticipants']);
+    final counted = maximum != 0;
     return Lesson(
       id: id,
       description: asString(json['Description']) ?? asString(json['Activity']) ?? '',
@@ -134,8 +161,8 @@ class Lesson {
       trainer: asString(json['Trainer']),
       additionalInformation: asString(json['AdditionalInformation']) ?? asString(json['ExtraInfo']),
       color: asString(json['LessonColor']),
-      participants: asInt(json['SpotsInt']),
-      maximumParticipants: asInt(json['MaximumParticipants']),
+      participants: counted ? asInt(json['SpotsInt']) : null,
+      maximumParticipants: counted ? maximum : null,
       minimumParticipants: asInt(json['MinimumParticipants']),
       full: asBool(json['Full']),
       liked: asBool(json['LikedLesson']),

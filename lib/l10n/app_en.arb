@@ -248,6 +248,7 @@
   "errorLoginFailed": "Sign-in failed.",
   "errorTokenRejected": "Signed in, but the server rejects the session.",
   "errorNetwork": "No connection to the server.",
+  "errorUnexpectedAnswer": "The server gave an answer this app does not understand.",
   "errorServer": "The server returned an error ({status}).",
   "@errorServer": {
     "placeholders": {
