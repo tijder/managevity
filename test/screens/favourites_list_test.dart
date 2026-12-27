@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:managevity/models/lesson.dart';
 import 'package:managevity/providers/session_provider.dart';
-import 'package:managevity/screens/favourites_screen.dart';
+import 'package:managevity/screens/my_lessons_screen.dart';
 import 'package:managevity/utils/dates.dart';
 import 'package:managevity/utils/errors.dart';
 import 'package:managevity/services/sportivity_api.dart';
@@ -25,7 +25,12 @@ void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
   Future<void> pump(WidgetTester tester, FakeSportivityApi api) async {
-    await tester.pumpWidget(testApp(const _WithSession(child: FavouritesScreen()), api: api));
+    await tester.pumpWidget(
+      testApp(
+        const _WithSession(child: MyLessonsScreen(tab: 'favourites')),
+        api: api,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 

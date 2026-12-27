@@ -43,22 +43,6 @@ class BusyRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [FavouritesScreen]
-class FavouritesRoute extends PageRouteInfo<void> {
-  const FavouritesRoute({List<PageRouteInfo>? children})
-    : super(FavouritesRoute.name, initialChildren: children);
-
-  static const String name = 'FavouritesRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return WrappedRoute(child: const FavouritesScreen());
-    },
-  );
-}
-
-/// generated route for
 /// [GuestsScreen]
 class GuestsRoute extends PageRouteInfo<void> {
   const GuestsRoute({List<PageRouteInfo>? children})
@@ -369,18 +353,50 @@ class MoreRoute extends PageRouteInfo<void> {
 
 /// generated route for
 /// [MyLessonsScreen]
-class MyLessonsRoute extends PageRouteInfo<void> {
-  const MyLessonsRoute({List<PageRouteInfo>? children})
-    : super(MyLessonsRoute.name, initialChildren: children);
+class MyLessonsRoute extends PageRouteInfo<MyLessonsRouteArgs> {
+  MyLessonsRoute({Key? key, String? tab, List<PageRouteInfo>? children})
+    : super(
+        MyLessonsRoute.name,
+        args: MyLessonsRouteArgs(key: key, tab: tab),
+        rawQueryParams: {'tab': tab},
+        initialChildren: children,
+      );
 
   static const String name = 'MyLessonsRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const MyLessonsScreen();
+      final queryParams = data.queryParams;
+      final args = data.argsAs<MyLessonsRouteArgs>(
+        orElse: () => MyLessonsRouteArgs(tab: queryParams.optString('tab')),
+      );
+      return MyLessonsScreen(key: args.key, tab: args.tab);
     },
   );
+}
+
+class MyLessonsRouteArgs {
+  const MyLessonsRouteArgs({this.key, this.tab});
+
+  final Key? key;
+
+  final String? tab;
+
+  @override
+  String toString() {
+    return 'MyLessonsRouteArgs{key: $key, tab: $tab}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! MyLessonsRouteArgs) return false;
+    return key == other.key && tab == other.tab;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ tab.hashCode;
 }
 
 /// generated route for

@@ -477,12 +477,6 @@ abstract class AppLocalizations {
   /// **'Memberships'**
   String get moreMemberships;
 
-  /// No description provided for @moreFavourites.
-  ///
-  /// In en, this message translates to:
-  /// **'Favourite lessons'**
-  String get moreFavourites;
-
   /// No description provided for @moreContact.
   ///
   /// In en, this message translates to:
@@ -926,6 +920,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History'**
   String get myLessonsHistory;
+
+  /// No description provided for @myLessonsFavourites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourites'**
+  String get myLessonsFavourites;
 
   /// No description provided for @myLessonsHistoryEmpty.
   ///

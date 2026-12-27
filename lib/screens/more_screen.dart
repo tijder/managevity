@@ -82,7 +82,6 @@ class MoreScreen extends ConsumerWidget {
               )
             else
               item(Icons.sync, l10n.moreSync, const SyncSettingsRoute()),
-            item(Icons.favorite_border, l10n.moreFavourites, const FavouritesRoute()),
           ]),
           SectionTitle(l10n.moreSectionGym),
           group([

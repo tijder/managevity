@@ -52,7 +52,9 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
     is the **whole series** (every week's lesson has `LikedLesson: true` in the schedule,
     the booked list and `LessonById`), but the list only holds the lessons of about the
     coming week and ignores `StartDate`/`EndDate`: a favourite that is not held this week
-    is not in it. The favourites page puts those that can be booked and are not first,
+    is not in it. The favourites are the third list under "My lessons" (`FavouritesList`,
+    `/mine?tab=favourites`; the old `/favourites` redirects there) — the one personal list
+    there, so the app bar offers `AccountAction` while it is shown. It puts those that can be booked and are not first,
     marked "Not booked"; the schedule shows a heart (`LessonCard.showLiked`) — the heart
     of the account the schedule is fetched through, so with several accounts at a location
     only when that is also whose heart the lesson page shows;
@@ -79,7 +81,7 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
     who else is booked comes from their own booked lists (`bookingsAtProvider`). An account
     whose list fails next to one that works is reported (`bookedFailuresProvider`), never
     silently missing.
-  - **Personal pages** (profile, membership, invoices, guests, favourites, news, busyness,
+  - **Personal pages** (profile, membership, invoices, guests, news, busyness,
     sync settings) are about the *selected* account: `apiProvider`, `locationIdProvider` and
     `accountIdProvider` point at it, so `content_providers.dart` knows nothing of accounts.
     Anything that combines accounts must use the `…(accountId)` families instead.

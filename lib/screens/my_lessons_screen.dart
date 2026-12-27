@@ -11,6 +11,7 @@ import '../providers/session_provider.dart';
 import '../router/app_router.dart';
 import '../widgets/account_chip.dart';
 import '../widgets/async_view.dart';
+import '../widgets/favourites_list.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/lesson_card.dart';
 import '../widgets/responsive.dart';
@@ -18,14 +19,25 @@ import '../widgets/refreshable.dart';
 
 @RoutePage()
 class MyLessonsScreen extends ConsumerStatefulWidget {
-  const MyLessonsScreen({super.key});
+  const MyLessonsScreen({super.key, @QueryParam('tab') this.tab});
+
+  /// Which list to open on: `favourites` or `history`; anything else is the upcoming lessons.
+  final String? tab;
 
   @override
   ConsumerState<MyLessonsScreen> createState() => _MyLessonsScreenState();
 }
 
 class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
-  bool _history = false;
+  late _Tab _tab = _Tab.values.asNameMap()[widget.tab] ?? _Tab.upcoming;
+  bool get _history => _tab == _Tab.history;
+
+  @override
+  void didUpdateWidget(MyLessonsScreen old) {
+    super.didUpdateWidget(old);
+    // A link to another list while this screen is already there.
+    if (widget.tab != old.tab) _tab = _Tab.values.asNameMap()[widget.tab] ?? _Tab.upcoming;
+  }
 
   List<Account> get _accounts => ref.read(sessionProvider).value?.active ?? const [];
 
@@ -33,6 +45,7 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
   /// is said once.
   Future<void> _refresh() async {
     try {
+      if (_tab == _Tab.favourites) return await ref.refresh(likedLessonsProvider.future);
       await Future.wait([
         for (final account in _accounts)
           if (_history)
@@ -70,7 +83,11 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.tabMyLessons),
-        actions: [RefreshAction(onRefresh: _refresh)],
+        actions: [
+          // The favourites are one member's; the other two lists are everyone's together.
+          if (_tab == _Tab.favourites) const AccountAction(),
+          RefreshAction(onRefresh: _refresh),
+        ],
       ),
       body: Column(
         children: [
@@ -84,17 +101,21 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(maxWidth: 560),
                     child: SizedBox(
                       width: double.infinity,
-                      child: SegmentedButton<bool>(
+                      child: SegmentedButton<_Tab>(
                         segments: [
-                          ButtonSegment(value: false, label: Text(l10n.myLessonsUpcoming)),
-                          ButtonSegment(value: true, label: Text(l10n.myLessonsHistory)),
+                          ButtonSegment(value: _Tab.upcoming, label: Text(l10n.myLessonsUpcoming)),
+                          ButtonSegment(
+                            value: _Tab.favourites,
+                            label: Text(l10n.myLessonsFavourites),
+                          ),
+                          ButtonSegment(value: _Tab.history, label: Text(l10n.myLessonsHistory)),
                         ],
-                        selected: {_history},
+                        selected: {_tab},
                         showSelectedIcon: false,
-                        onSelectionChanged: (s) => setState(() => _history = s.single),
+                        onSelectionChanged: (s) => setState(() => _tab = s.single),
                       ),
                     ),
                   ),
@@ -102,65 +123,71 @@ class _MyLessonsScreenState extends ConsumerState<MyLessonsScreen> {
               );
             },
           ),
-          for (final (account, error) in failures)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                l10n.accountResult(accountLabel(l10n, account), describeError(l10n, error)),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+          if (_tab == _Tab.favourites)
+            const Expanded(child: FavouritesList())
+          else ...[
+            for (final (account, error) in failures)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  l10n.accountResult(accountLabel(l10n, account), describeError(l10n, error)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            Expanded(
+              child: Refreshable(
+                onRefresh: _refresh,
+                child: AsyncView(
+                  value: lessons,
+                  placeholder: [
+                    for (final l in placeholderLessons) SharedLesson(lesson: l, locationId: 0),
+                  ],
+                  onRetry: () {
+                    for (final account in _accounts) {
+                      ref.invalidate(
+                        _history
+                            ? lessonHistoryProvider(account.id)
+                            : bookedLessonsProvider(account.id),
+                      );
+                    }
+                  },
+                  builder: (all) {
+                    // The booked list starts at midnight (the calendar sync wants the whole
+                    // day), but this morning's lesson is not "upcoming" tonight: it is in the
+                    // history.
+                    final lessons = _history
+                        ? all
+                        : [
+                            for (final l in all)
+                              if (!l.lesson.isPast) l,
+                          ];
+                    return lessons.isEmpty
+                        ? EmptyView(_history ? l10n.myLessonsHistoryEmpty : l10n.myLessonsEmpty)
+                        // Lazy: in the history every card fetches who taught the lesson itself,
+                        // and that should only happen for what is in view.
+                        : LazyCardGrid(
+                            itemCount: lessons.length,
+                            itemBuilder: (context, i) => _history
+                                ? _PastLessonCard(lesson: lessons[i], owners: owners(lessons[i]))
+                                : LessonCard(
+                                    lesson: lessons[i].shown,
+                                    owners: owners(lessons[i]),
+                                    showDate: true,
+                                    onTap: () => openLesson(context, ref, lessons[i]),
+                                  ),
+                          );
+                  },
+                ),
               ),
             ),
-          Expanded(
-            child: Refreshable(
-              onRefresh: _refresh,
-              child: AsyncView(
-                value: lessons,
-                placeholder: [
-                  for (final l in placeholderLessons) SharedLesson(lesson: l, locationId: 0),
-                ],
-                onRetry: () {
-                  for (final account in _accounts) {
-                    ref.invalidate(
-                      _history
-                          ? lessonHistoryProvider(account.id)
-                          : bookedLessonsProvider(account.id),
-                    );
-                  }
-                },
-                builder: (all) {
-                  // The booked list starts at midnight (the calendar sync wants the whole
-                  // day), but this morning's lesson is not "upcoming" tonight: it is in the
-                  // history.
-                  final lessons = _history
-                      ? all
-                      : [
-                          for (final l in all)
-                            if (!l.lesson.isPast) l,
-                        ];
-                  return lessons.isEmpty
-                      ? EmptyView(_history ? l10n.myLessonsHistoryEmpty : l10n.myLessonsEmpty)
-                      // Lazy: in the history every card fetches who taught the lesson itself,
-                      // and that should only happen for what is in view.
-                      : LazyCardGrid(
-                          itemCount: lessons.length,
-                          itemBuilder: (context, i) => _history
-                              ? _PastLessonCard(lesson: lessons[i], owners: owners(lessons[i]))
-                              : LessonCard(
-                                  lesson: lessons[i].shown,
-                                  owners: owners(lessons[i]),
-                                  showDate: true,
-                                  onTap: () => openLesson(context, ref, lessons[i]),
-                                ),
-                        );
-                },
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
 }
+
+enum _Tab { upcoming, favourites, history }
 
 /// A lesson from the history. The list itself only knows name and time; trainer and room
 /// are fetched once the card comes into view, and then appear by themselves.

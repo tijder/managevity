@@ -33,7 +33,7 @@ class MainScreen extends ConsumerWidget {
     ];
     return ResumeRefresh(
       child: AutoTabsRouter(
-        routes: const [ScheduleRoute(), MyLessonsRoute(), BusyRoute(), MoreRoute()],
+        routes: [const ScheduleRoute(), MyLessonsRoute(), const BusyRoute(), const MoreRoute()],
         builder: (context, child) {
           final tabs = AutoTabsRouter.of(context);
           final wide = MediaQuery.sizeOf(context).width >= 720;

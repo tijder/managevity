@@ -216,9 +216,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get moreMemberships => 'Abonnementen';
 
   @override
-  String get moreFavourites => 'Favoriete lessen';
-
-  @override
   String get moreContact => 'Contact';
 
   @override
@@ -472,6 +469,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get myLessonsHistory => 'Geschiedenis';
+
+  @override
+  String get myLessonsFavourites => 'Favorieten';
 
   @override
   String get myLessonsHistoryEmpty => 'Geen eerdere lessen gevonden.';

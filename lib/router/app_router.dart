@@ -7,7 +7,6 @@ import '../providers/lessons_provider.dart';
 import '../providers/session_provider.dart';
 import '../screens/about_screen.dart';
 import '../screens/busy_screen.dart';
-import '../screens/favourites_screen.dart';
 import '../screens/guests_screen.dart';
 import '../screens/info_screen.dart';
 import '../screens/invoices_screen.dart';
@@ -53,7 +52,8 @@ class AppRouter extends RootStackRouter {
       ),
       AutoRoute(path: '/lesson/:id', page: LessonDetailRoute.page, guards: [guard]),
       AutoRoute(path: '/sync', page: SyncSettingsRoute.page, guards: [guard]),
-      AutoRoute(path: '/favourites', page: FavouritesRoute.page, guards: [guard]),
+      // Where the favourites used to be a page of their own.
+      RedirectRoute(path: '/favourites', redirectTo: '/mine?tab=favourites'),
       AutoRoute(path: '/news', page: NewsRoute.page, guards: [guard]),
       AutoRoute(path: '/info', page: InfoRoute.page, guards: [guard]),
       AutoRoute(path: '/profile', page: ProfileRoute.page, guards: [guard]),

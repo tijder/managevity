@@ -66,7 +66,7 @@ const _pages = {
   'offers': '/offers',
   'news': '/news',
   'rules': '/info?rules=true',
-  'favourites': '/favourites',
+  'favourites': '/mine?tab=favourites',
   'sync': '/sync',
   'location': '/location',
   'about': '/about',
