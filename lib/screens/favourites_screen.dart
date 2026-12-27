@@ -39,35 +39,50 @@ class FavouritesScreen extends ConsumerWidget implements AutoRouteWrapper {
           value: ref.watch(likedLessonsProvider),
           placeholder: placeholderLessons,
           onRetry: () => ref.invalidate(likedLessonsProvider),
-          builder: (lessons) => lessons.isEmpty
-              ? EmptyView(l10n.listEmpty)
-              : ResponsiveListView(
-                  maxWidth: 1200,
-                  children: [
-                    CardGrid(
-                      children: [
-                        for (final lesson in lessons)
-                          LessonCard(
-                            lesson: lesson,
-                            showDate: true,
-                            onTap: () => openLesson(
-                              context,
-                              ref,
-                              // The favourites are the selected account's.
-                              SharedLesson(
-                                lesson: lesson,
-                                locationId: ref.read(locationIdProvider),
-                                bookings: {
-                                  if (lesson.bookingStatus.isMine)
-                                    ref.read(accountIdProvider): lesson.bookingStatus,
-                                },
-                              ),
-                            ),
-                          ),
-                      ],
+          builder: (lessons) {
+            if (lessons.isEmpty) return EmptyView(l10n.listEmpty);
+            // What still asks for something comes first: a favourite that can be booked
+            // and is not. A favourite is there to go to, so that one is the news here.
+            final toBook = <Lesson>[], rest = <Lesson>[];
+            for (final lesson in lessons) {
+              (lesson.bookingStatus.isMine || lesson.hasStarted || lesson.isFull ? rest : toBook)
+                  .add(lesson);
+            }
+            Widget cards(List<Lesson> lessons) => CardGrid(
+              children: [
+                for (final lesson in lessons)
+                  LessonCard(
+                    lesson: lesson,
+                    showDate: true,
+                    flagUnbooked: true,
+                    onTap: () => openLesson(
+                      context,
+                      ref,
+                      // The favourites are the selected account's.
+                      SharedLesson(
+                        lesson: lesson,
+                        locationId: ref.read(locationIdProvider),
+                        bookings: {
+                          if (lesson.bookingStatus.isMine)
+                            ref.read(accountIdProvider): lesson.bookingStatus,
+                        },
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+              ],
+            );
+            return ResponsiveListView(
+              maxWidth: 1200,
+              children: [
+                if (toBook.isNotEmpty) ...[SectionTitle(l10n.favouritesToBook), cards(toBook)],
+                if (rest.isNotEmpty) ...[
+                  // Without anything to book there is one list and nothing to tell apart.
+                  if (toBook.isNotEmpty) SectionTitle(l10n.favouritesBooked),
+                  cards(rest),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

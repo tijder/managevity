@@ -15,6 +15,8 @@ class LessonCard extends StatelessWidget {
     required this.onTap,
     this.showDate = false,
     this.owners = const [],
+    this.showLiked = false,
+    this.flagUnbooked = false,
   });
 
   final Lesson lesson;
@@ -24,6 +26,14 @@ class LessonCard extends StatelessWidget {
   final List<Account> owners;
   final VoidCallback onTap;
   final bool showDate;
+
+  /// A heart next to the name of a favourite. Only where the lesson is known to be the
+  /// favourite of the account the screen is about: it is personal.
+  final bool showLiked;
+
+  /// Say "Not booked" on a lesson that can still be booked, where a list is about lessons
+  /// one means to go to (the favourites) and the one that is missing should stand out.
+  final bool flagUnbooked;
 
   @override
   Widget build(BuildContext context) {
@@ -80,9 +90,24 @@ class LessonCard extends StatelessWidget {
                             '${time.format(lesson.start)} – ${time.format(lesson.end)}',
                             style: theme.textTheme.labelLarge?.copyWith(color: muted),
                           ),
-                          Text(
-                            lesson.description,
-                            style: theme.textTheme.titleMedium?.copyWith(color: muted),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  lesson.description,
+                                  style: theme.textTheme.titleMedium?.copyWith(color: muted),
+                                ),
+                              ),
+                              if (showLiked && lesson.liked) ...[
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.favorite,
+                                  size: 16,
+                                  color: muted ?? theme.colorScheme.primary,
+                                  semanticLabel: l10n.lessonLike,
+                                ),
+                              ],
+                            ],
                           ),
                           if (subtitle.isNotEmpty)
                             Text(
@@ -163,6 +188,14 @@ class LessonCard extends StatelessWidget {
         label: l10n.lessonFull,
         background: scheme.errorContainer,
         foreground: scheme.onErrorContainer,
+      );
+    }
+    if (flagUnbooked && !lesson.hasStarted) {
+      return _Pill(
+        icon: Icons.event_available,
+        label: l10n.lessonNotBooked,
+        background: scheme.tertiaryContainer,
+        foreground: scheme.onTertiaryContainer,
       );
     }
     final left = lesson.spotsLeft;

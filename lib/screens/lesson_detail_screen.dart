@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
+import '../utils/dates.dart';
 import '../utils/errors.dart';
 import '../models/account.dart';
 import '../models/lesson.dart';
@@ -151,6 +152,10 @@ class _LessonDetailScreenState extends ConsumerState<LessonDetailScreen> {
           .likeLesson(lesson.id, account.location!.id, like: like);
       ref.invalidate(lessonProvider((account.id, lesson.id)));
       ref.invalidate(likedLessonsProvider);
+      // The schedule shows the heart too.
+      final locationId = account.location!.id, day = dayOf(lesson.start);
+      ref.invalidate(scheduleWeekProvider((locationId, weekOf(day))));
+      ref.invalidate(scheduleProvider((locationId, day)));
     } catch (e) {
       if (mounted) setState(() => _liked = null);
       messenger.showSnackBar(SnackBar(content: Text(describeError(l10n, e))));

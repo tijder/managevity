@@ -131,6 +131,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get lessonFull => 'Vol';
 
   @override
+  String get lessonNotBooked => 'Niet geboekt';
+
+  @override
+  String get favouritesToBook => 'Nog niet geboekt';
+
+  @override
+  String get favouritesBooked => 'Geboekt';
+
+  @override
   String get lessonAttended => 'Geweest';
 
   @override
@@ -968,9 +977,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get lessonWhoTitle => 'Wie gaat er';
-
-  @override
-  String get lessonNotBooked => 'Niet geboekt';
 
   @override
   String get lessonBookAll => 'Boek voor iedereen';

@@ -42,6 +42,49 @@ void main() {
     expect(find.text('Last week'), findsNothing);
   });
 
+  testWidgets('a favourite that can be booked and is not comes first and says so', (tester) async {
+    final now = DateTime.now();
+    await pump(
+      tester,
+      _LikedApi([
+        lessonFixture(
+          id: 1,
+          description: 'Yoga',
+          start: addDays(now, 1, hour: 9),
+          status: 'Booked',
+        ),
+        lessonFixture(id: 2, description: 'Circuit', start: addDays(now, 2, hour: 19)),
+        lessonFixture(id: 3, description: 'Spinning', start: addDays(now, 3, hour: 19), spots: 0),
+      ]),
+    );
+    expect(find.text('Not booked yet'), findsOneWidget);
+    expect(find.text('Not booked'), findsOneWidget);
+    expect(find.text('Full'), findsOneWidget);
+    // Circuit is later than Yoga, and still on top.
+    expect(
+      tester.getTopLeft(find.text('Circuit')).dy,
+      lessThan(tester.getTopLeft(find.text('Yoga')).dy),
+    );
+  });
+
+  testWidgets('with everything booked there is one list without headings', (tester) async {
+    final now = DateTime.now();
+    await pump(
+      tester,
+      _LikedApi([
+        lessonFixture(
+          id: 1,
+          description: 'Yoga',
+          start: addDays(now, 1, hour: 9),
+          status: 'Booked',
+        ),
+      ]),
+    );
+    expect(find.text('Yoga'), findsOneWidget);
+    expect(find.text('Not booked yet'), findsNothing);
+    expect(find.text('Not booked'), findsNothing);
+  });
+
   testWidgets('an answer that cannot be read is an error, not an empty list', (tester) async {
     await pump(tester, _LikedApi(null));
     expect(find.text('The server gave an answer this app does not understand.'), findsOneWidget);

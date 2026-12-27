@@ -309,6 +309,24 @@ abstract class AppLocalizations {
   /// **'Full'**
   String get lessonFull;
 
+  /// No description provided for @lessonNotBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not booked'**
+  String get lessonNotBooked;
+
+  /// No description provided for @favouritesToBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Not booked yet'**
+  String get favouritesToBook;
+
+  /// No description provided for @favouritesBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get favouritesBooked;
+
   /// No description provided for @lessonAttended.
   ///
   /// In en, this message translates to:
@@ -1778,12 +1796,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Who is going'**
   String get lessonWhoTitle;
-
-  /// No description provided for @lessonNotBooked.
-  ///
-  /// In en, this message translates to:
-  /// **'Not booked'**
-  String get lessonNotBooked;
 
   /// No description provided for @lessonBookAll.
   ///

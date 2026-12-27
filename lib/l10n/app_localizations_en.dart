@@ -131,6 +131,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lessonFull => 'Full';
 
   @override
+  String get lessonNotBooked => 'Not booked';
+
+  @override
+  String get favouritesToBook => 'Not booked yet';
+
+  @override
+  String get favouritesBooked => 'Booked';
+
+  @override
   String get lessonAttended => 'Attended';
 
   @override
@@ -968,9 +977,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lessonWhoTitle => 'Who is going';
-
-  @override
-  String get lessonNotBooked => 'Not booked';
 
   @override
   String get lessonBookAll => 'Book for everyone';

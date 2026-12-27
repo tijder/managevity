@@ -218,6 +218,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             (l.hasStarted ? earlier : upcoming).add(l);
           }
           if (all.isEmpty) return EmptyView(l10n.scheduleEmpty);
+          // The heart is the favourite of whoever the schedule is fetched through. With
+          // several accounts here it is shown only when that is also whose heart the lesson
+          // page shows (the selected account, or the first one here).
+          final selected = ref.watch(sessionProvider).value?.selected;
+          final showLiked =
+              selected == null ||
+              selected.location?.id != locationId ||
+              selected.id == ref.watch(locationAccountProvider(locationId));
           Widget cards(List<Lesson> lessons) => CardGrid(
             children: [
               for (final lesson in lessons.map(shared))
@@ -226,6 +234,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   // soon as anyone is, with whose it is underneath.
                   lesson: owners(lesson).isEmpty ? lesson.lesson : lesson.shown,
                   owners: owners(lesson),
+                  showLiked: showLiked,
                   onTap: () => openLesson(context, ref, lesson),
                 ),
             ],

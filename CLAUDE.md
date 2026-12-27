@@ -49,8 +49,13 @@ Layer-first: `lib/{models,services,providers,router,screens,widgets,utils,l10n}`
     and zeros for both counts. `Lesson.tryFromJson` treats a maximum of zero as "no counts"
     and reads that clock as the device's, corrected by the difference the schedule or the
     booked lessons showed (`_learnClock`); the demo answers in the same shape. A favourite
-    is one lesson on one day: those that are over are left out (`likedLessonsProvider`).
-    `LikedLesson` is true in the schedule, the booked list and `LessonById` alike;
+    is the **whole series** (every week's lesson has `LikedLesson: true` in the schedule,
+    the booked list and `LessonById`), but the list only holds the lessons of about the
+    coming week and ignores `StartDate`/`EndDate`: a favourite that is not held this week
+    is not in it. The favourites page puts those that can be booked and are not first,
+    marked "Not booked"; the schedule shows a heart (`LessonCard.showLiked`) — the heart
+    of the account the schedule is fetched through, so with several accounts at a location
+    only when that is also whose heart the lesson page shows;
   - **an answer that cannot be read is an error, never "nothing"** (`_items`): an empty or
     non-JSON body, or rows of which none parses, throws `AppError.unexpectedAnswer`; rows
     dropped next to ones that parse are logged by field name. A list that is simply absent

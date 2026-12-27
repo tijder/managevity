@@ -44,6 +44,19 @@ void main() {
     expect(find.text('Not until tomorrow'), findsNothing);
   });
 
+  testWidgets('a favourite has a heart next to its name', (tester) async {
+    final api = FakeSportivityApi(
+      lessons: [
+        lessonFixture(id: 1, description: 'Yoga', start: late).copyWith(liked: true),
+        lessonFixture(id: 2, description: 'Spinning', start: late),
+      ],
+    );
+    await tester.pumpWidget(testApp(const _WithSession(child: ScheduleScreen()), api: api));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Yoga.*Favourite', dotAll: true)), findsOneWidget);
+  });
+
   testWidgets('a lesson nobody has booked yet shows all spots free, not "Full"', (tester) async {
     final api = FakeSportivityApi(
       lessons: [

@@ -38,6 +38,8 @@ class DemoApi extends FakeSportivityApi {
       bool waiting = false,
     }) => Lesson(
       id: id,
+      // The favourites: one booked, one still to book.
+      liked: id == 2 || id == 6,
       description: name,
       startUtc: addDays(today, dayOffset, hour: hour).toUtc(),
       endUtc: addDays(today, dayOffset, hour: hour + 1).toUtc(),
@@ -104,7 +106,7 @@ class DemoApi extends FakeSportivityApi {
   @override
   Future<List<Lesson>> likedLessons(int locationId) async => [
     for (final l in lessons)
-      if (l.id == 2 || l.id == 6) l.copyWith(liked: true),
+      if (l.liked) l,
   ];
 
   @override
